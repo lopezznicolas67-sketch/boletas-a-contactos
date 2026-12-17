@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boletas a contactos</title>
+<meta name="claude:search" content="Herramienta para pasar boletas de rifa escritas a mano a contactos de Google. Se dicta o se pega el texto de cada boleta, la página separa nombre, celular y dirección, y al final descarga un archivo CSV o vCard para importar. Lista editable con aviso de números repetidos, en colores azul y rojo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1230);--ink:light-dark(#0d1433,#eef1ff);--mute:light-dark(#4a5275,#aab3d9);--blue:#1739c9;--band:light-dark(#1739c9,#14246e);--red:#e0263a;--card:light-dark(#f1f4ff,#141d48);--line:light-dark(#cfd6f3,#2a3670);--ok:light-dark(#0b7a3b,#4fd38a);--warn:light-dark(#b3261e,#ff8a8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--band);color:#fff;padding:22px 16px 26px}
+header div,main{max-width:980px;margin:0 auto}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800}
+header p{margin:0;opacity:.9}
+#count{display:inline-block;margin-top:12px;background:var(--red);color:#fff;font-weight:800;padding:6px 12px;border-radius:999px}
+main{padding:18px 16px 60px;display:grid;gap:22px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+h2{font-size:22px;margin:0 0 12px;line-height:1.2}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input,textarea{width:100%;font:inherit;font-size:17px;padding:12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:92px;resize:vertical}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button{font:inherit;font-weight:700;min-height:48px;padding:10px 16px;border-radius:10px;border:2px solid var(--blue);background:var(--bg);color:var(--ink);cursor:pointer}
+button.main{background:var(--blue);color:#fff}
+button.danger{border-color:var(--red);color:var(--warn)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#mic{width:100%;min-height:84px;font-size:20px;background:var(--red);border-color:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;gap:12px}
+#mic.on{animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.7}}
+@media (prefers-reduced-motion:reduce){#mic.on{animation:none}}
+#mic svg{width:30px;height:30px}
+.tip{color:var(--mute);font-size:15px;margin:8px 0 0}
+.msg{font-size:15px;margin:4px 0 0;font-weight:600}
+.msg.bad{color:var(--warn)}.msg.good{color:var(--ok)}
+#saved{margin:10px 0 0;font-weight:700;color:var(--ok);min-height:1.5em}
+ul{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+li{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+li.dup{border-color:var(--red);border-width:2px}
+li b{display:block;font-size:17px}
+li span{display:block;color:var(--mute);font-size:15px;overflow-wrap:anywhere}
+li .acts{display:flex;gap:6px}
+li button{min-height:44px;padding:6px 12px;font-size:15px}
+.empty{color:var(--mute);margin:12px 0 0}
+ol{margin:0;padding-left:22px}ol li{display:list-item;background:none;border:0;padding:4px 0}
+#confirm{display:none;margin-top:12px;padding:12px;border:2px solid var(--red);border-radius:10px}
+#undo{display:none}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 14px}
+a{color:inherit}
+</style>
+</head>
+<body>
+<header><div>
+<h1>Boletas a contactos</h1>
+<p>Lee cada boleta, revisa los datos y guárdala. Al final descargas el archivo para Google Contactos.</p>
+<span id="count">0 boletas guardadas</span>
+</div></header>
+<main>
+
+<section id="nueva">
+<h2>Nueva boleta</h2>
+<button id="mic" type="button"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12z"/></svg><span id="micTxt">Tocar y leer la boleta</span></button>
+<p class="tip" id="micTip">Di por ejemplo: «Alba Ligia Sánchez, celular 316 779 1516, dirección calle 3 sur número 8 18 Comuneros».</p>
+
+<label for="f-text">Texto dictado o pegado</label>
+<textarea id="f-text" placeholder="También puedes tocar el micrófono del teclado del celular, o pegar aquí el texto de Google Lens."></textarea>
+<div class="row"><button type="button" id="parse">Separar datos</button></div>
+
+<form id="form" autocomplete="off">
+<label for="f-name">Nombre</label>
+<input id="f-name" name="nombre-boleta" required>
+<label for="f-phone">Celular</label>
+<input id="f-phone" name="cel-boleta" inputmode="numeric" required>
+<p class="msg" id="phoneMsg"></p>
+<label for="f-addr">Dirección</label>
+<input id="f-addr" name="dir-boleta">
+<div class="row">
+<button class="main" type="submit" id="save">Guardar boleta</button>
+<button type="button" id="clear">Limpiar</button>
+</div>
+<p id="saved" aria-live="polite"></p>
+</form>
+</section>
+
+<section id="lista">
+<h2>Boletas guardadas</h2>
+<input id="f-search" type="search" placeholder="Buscar por nombre, celular o dirección" aria-label="Buscar">
+<div class="row" id="undo"><button type="button" id="undoBtn">Deshacer borrado</button></div>
+<ul id="items"></ul>
+</section>
+
+<section id="exportar">
+<h2>Pasar a Google Contactos</h2>
+<div class="two">
+<div><label for="f-label">Grupo (etiqueta en Contactos)</label>
+<input id="f-label" value="Rifa fin de año 2026"></div>
+<div><label for="f-city">Ciudad (opcional)</label>
+<input id="f-city" placeholder="Ej: Bogotá"></div>
+</div>
+<div class="row">
+<button class="main" type="button" id="dlCsv">Descargar contactos (Google)</button>
+<button type="button" id="dlVcf">Descargar vCard (celular)</button>
+<button type="button" id="copyCsv">Copiar texto CSV</button>
+</div>
+<p class="msg" id="expMsg" aria-live="polite"></p>
+<h2 style="margin-top:20px">Cómo importar</h2>
+<ol>
+<li>Toca «Descargar contactos (Google)». Se guarda un archivo llamado boletas-contactos.csv.</li>
+<li>Abre <a href="https://contacts.google.com" target="_blank" rel="noopener">contacts.google.com</a> con la cuenta de Google donde quieres los contactos.</li>
+<li>Toca «Importar» (en el menú de la izquierda; en celular, abre el menú ☰ primero).</li>
+<li>Elige el archivo boletas-contactos.csv y toca «Importar». Quedan todos juntos con la etiqueta del grupo.</li>
+<li>Si importas por partes, borra la lista aquí después de importar para no repetir contactos.</li>
+</ol>
+<div class="row"><button type="button" class="danger" id="wipe">Borrar toda la lista</button></div>
+<div id="confirm"><p style="margin:0 0 8px">¿Seguro? Se borran las <b id="cN">0</b> boletas de esta lista. Hazlo solo si ya las importaste.</p>
+<div class="row" style="margin:0"><button type="button" class="danger" id="wipeYes">Sí, borrar todo</button><button type="button" id="wipeNo">Cancelar</button></div></div>
+</section>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const KEY='boletas-v1';
+let items=[],editId=null,lastDeleted=null,forceDup=false;
+try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){items=[]}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- separar datos ---------- */
+const NUM={cero:0,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9};
+const SMALL=new Set(['de','del','la','las','los','y']);
+const titleCase=s=>s.toLowerCase().split(/\s+/).filter(Boolean).map((w,i)=>i&&SMALL.has(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
+const digits=s=>s.replace(/\D/g,'');
+function normPhone(s){let d=digits(s);if(d.length===12&&d.startsWith('57'))d=d.slice(2);return d}
+function cleanAddr(s){
+  s=s.replace(/\b(n[uú]mero|no\.?|nro\.?)(?=\s*\d)/gi,'#').replace(/\bguion\b|\bguión\b/gi,'-');
+  s=s.replace(/#\s*(\d+\s?[a-zA-Z]?)\s*[-\s]\s*(\d+)/g,(m,a,b)=>'#'+a.replace(/\s/g,'')+'-'+b);
+  s=s.replace(/\s+/g,' ').replace(/^[\s,.:;-]+|[\s,.:;]+$/g,'');
+  return s.charAt(0).toUpperCase()+s.slice(1);
+}
+function cleanName(s){return titleCase(s.replace(/\b(se llama|el nombre es|nombre)\b/gi,' ').replace(/[^\p{L}\s'.-]/gu,' ').trim())}
+function findPhone(t){
+  const re=/\+?\d[\d\s.\-]{5,}\d/g;let m;
+  while((m=re.exec(t))){
+    let d=digits(m[0]),skip=0;
+    if(d.length>=12&&d.startsWith('57')&&d[2]==='3')skip=2;
+    if(d.length-skip>=10){
+      let need=skip+10,end=m.index;
+      for(const ch of m[0]){end++;if(/\d/.test(ch)&&--need===0)break}
+      return{start:m.index,end,num:d.slice(skip,skip+10)};
+    }
+  }
+  const any=t.match(/\+?\d[\d\s.\-]{5,}\d/);
+  return any?{start:any.index,end:any.index+any[0].length,num:digits(any[0])}:null;
+}
+function parse(raw){
+  let t=' '+raw.replace(/\n/g,' ')+' ';
+  t=t.replace(/(^|[^\p{L}])(cero|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)(?=[^\p{L}])/giu,(m,p,w)=>p+NUM[w.toLowerCase()]);
+  const KW=/(^|[^\p{L}])(nombre|celular|cel|tel[eé]fono|whatsapp|direcci[oó]n)\s*[:.]?/giu;
+  const marks=[];let m;
+  while((m=KW.exec(t)))marks.push({k:m[2].toLowerCase(),s:m.index+m[1].length,e:KW.lastIndex});
+  let name='',phone='',addr='',rest='';
+  if(marks.length){
+    const pre=t.slice(0,marks[0].s);
+    marks.forEach((k,i)=>{
+      const seg=t.slice(k.e,i+1<marks.length?marks[i+1].s:t.length);
+      if(k.k==='nombre')name+=' '+seg;
+      else if(/^dir/.test(k.k))addr+=' '+seg;
+      else{const p=findPhone(seg);if(p){phone=p.num;rest+=' '+seg.slice(p.end)}else rest+=' '+seg}
+    });
+    if(!name.trim())name=pre;else rest=pre+' '+rest;
+    if(!phone){for(const v of['name','addr']){const s=v==='name'?name:addr,p=findPhone(s);if(p){phone=p.num;if(v==='name'){rest+=' '+s.slice(p.end);name=s.slice(0,p.start)}else addr=s.slice(0,p.start)+' '+s.slice(p.end);break}}}
+    if(!addr.trim())addr=rest;
+  }else{
+    const p=findPhone(t);
+    if(p){name=t.slice(0,p.start);phone=p.num;addr=t.slice(p.end)}
+    else{
+      const a=t.search(/\b(calle|carrera|cra|cr|cll|kr|avenida|av|diagonal|transversal|manzana|mz|barrio)\b/i);
+      if(a>0){name=t.slice(0,a);addr=t.slice(a)}else name=t;
+    }
+  }
+  return{name:cleanName(name),phone,addr:cleanAddr(addr)};
+}
+function fill(){
+  const r=parse($('f-text').value);
+  if(!$('f-text').value.trim())return;
+  $('f-name').value=r.name;$('f-phone').value=r.phone;$('f-addr').value=r.addr;check();
+}
+
+/* ---------- validación ---------- */
+function check(){
+  const d=normPhone($('f-phone').value),el=$('phoneMsg');forceDup=false;
+  if(!d){el.textContent='';el.className='msg';return}
+  const dup=items.find(x=>x.phone===d&&x.id!==editId);
+  if(d.length!==10){el.textContent=`Tiene ${d.length} dígitos. Un celular debe tener 10.`;el.className='msg bad'}
+  else if(dup){el.textContent=`Este número ya está guardado para ${dup.name||'otra boleta'}.`;el.className='msg bad'}
+  else if(d[0]!=='3'){el.textContent='No empieza por 3, revisa que sea un celular.';el.className='msg bad'}
+  else{el.textContent='Celular correcto.';el.className='msg good'}
+}
+
+/* ---------- lista ---------- */
+function render(){
+  const n=items.length;$('count').textContent=n===1?'1 boleta guardada':`${n} boletas guardadas`;
+  const q=$('f-search').value.trim().toLowerCase();
+  const counts={};items.forEach(x=>counts[x.phone]=(counts[x.phone]||0)+1);
+  const list=items.filter(x=>!q||(x.name+' '+x.phone+' '+x.addr).toLowerCase().includes(q)).slice().reverse();
+  $('items').innerHTML=list.length?list.map(x=>`<li class="${counts[x.phone]>1?'dup':''}" data-id="${esc(x.id)}"><div><b>${esc(x.name||'(sin nombre)')}</b><span>${esc(x.phone)}${counts[x.phone]>1?' · repetido':''}</span><span>${esc(x.addr)}</span></div><div class="acts"><button type="button" data-a="edit">Editar</button><button type="button" class="danger" data-a="del">Borrar</button></div></li>`).join(''):`<li class="empty" style="display:block;border:0;background:none;padding:0">${n?'Nada coincide con la búsqueda.':'Aún no hay boletas. La primera que guardes aparece aquí.'}</li>`;
+}
+$('items').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const id=b.closest('li').dataset.id,x=items.find(i=>i.id===id);if(!x)return;
+  if(b.dataset.a==='del'){lastDeleted={x,at:items.indexOf(x)};items=items.filter(i=>i!==x);store();render();$('undo').style.display='flex'}
+  else{editId=id;$('f-name').value=x.name;$('f-phone').value=x.phone;$('f-addr').value=x.addr;$('save').textContent='Guardar cambios';check();$('nueva').scrollIntoView({behavior:'smooth'});$('f-name').focus()}
+});
+$('undoBtn').onclick=()=>{if(lastDeleted){items.splice(lastDeleted.at,0,lastDeleted.x);lastDeleted=null;store();render()}$('undo').style.display='none'};
+$('f-search').addEventListener('input',render);
+
+function reset(){['f-text','f-name','f-phone','f-addr'].forEach(i=>$(i).value='');editId=null;$('save').textContent='Guardar boleta';check()}
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const name=cleanName($('f-name').value)||$('f-name').value.trim(),phone=normPhone($('f-phone').value),addr=$('f-addr').value.trim();
+  if(phone.length!==10){check();$('f-phone').focus();return}
+  const dup=items.find(x=>x.phone===phone&&x.id!==editId);
+  if(dup&&!forceDup){forceDup=true;$('phoneMsg').textContent=`Ya está guardado para ${dup.name}. Toca «Guardar» otra vez si igual quieres guardarlo.`;$('phoneMsg').className='msg bad';return}
+  if(editId){const x=items.find(i=>i.id===editId);if(x)Object.assign(x,{name,phone,addr})}
+  else items.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,phone,addr,at:new Date().toISOString()});
+  store();render();$('saved').textContent=`Guardada: ${name}. Lista para la siguiente boleta.`;reset();$('mic').focus();
+});
+$('clear').onclick=reset;
+$('parse').onclick=fill;
+$('f-text').addEventListener('input',()=>{clearTimeout(window._pt);window._pt=setTimeout(fill,400)});
+$('f-phone').addEventListener('input',check);
+$('f-name').addEventListener('input',()=>$('saved').textContent='');
+
+/* ---------- dictado ---------- */
+const mic=$('mic');let listening=false,cd=null,sr=null,base='';
+function setMic(on){listening=on;mic.classList.toggle('on',on);$('micTxt').textContent=on?'Escuchando… toca para terminar':'Tocar y leer la boleta'}
+function addText(txt,final){const ta=$('f-text');ta.value=(base+(base&&txt?' ':'')+txt).trim();if(final){base=ta.value;fill()}}
+function noMic(){mic.style.display='none';$('micTip').textContent='Para dictar, toca el campo de abajo y usa el micrófono del teclado del celular. También puedes pegar el texto de Google Lens.'}
+const NativeSR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(window.claude){
+  mic.disabled=true;
+  window.claude.use('dictation').then(d=>{
+    if(!d){noMic();return}
+    cd=d;mic.disabled=false;
+    d.onPartial(({text})=>addText(text,false));
+    d.onFinal(({text})=>addText(text,true));
+    d.onState(({state})=>setMic(state==='listening'));
+  }).catch(noMic);
+}else if(NativeSR){
+  sr=new NativeSR();sr.lang='es-CO';sr.interimResults=true;sr.continuous=true;
+  sr.onresult=e=>{let fin='',part='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else part+=r[0].transcript}if(fin)addText(fin.trim(),true);else addText(part.trim(),false)};
+  sr.onend=()=>setMic(false);
+  sr.onerror=e=>{setMic(false);if(e.error==='not-allowed')$('micTip').textContent='El navegador no dio permiso al micrófono. Puedes usar el micrófono del teclado en el campo de abajo.'};
+}else noMic();
+mic.onclick=()=>{
+  if(listening){if(cd)cd.stop().catch(()=>{});if(sr)sr.stop();return}
+  $('f-text').value='';base='';$('saved').textContent='';
+  if(cd){cd.start().catch(err=>{setMic(false);if(String(err&&err.message||err).includes('not_granted'))noMic()})}
+  else if(sr){try{sr.start();setMic(true)}catch(e){}}
+};
+
+/* ---------- exportar ---------- */
+function splitName(n){const w=n.split(/\s+/).filter(Boolean);if(w.length<2)return[n,''];const k=w.length>=4?2:w.length===3?2:1;return[w.slice(0,k).join(' '),w.slice(k).join(' ')]}
+const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+const fmtPhone=p=>'+57 '+p.slice(0,3)+' '+p.slice(3);
+function csv(){
+  const label=$('f-label').value.trim(),city=$('f-city').value.trim();
+  const head=['First Name','Last Name','Labels','Phone 1 - Label','Phone 1 - Value','Address 1 - Label','Address 1 - Formatted','Address 1 - Street','Address 1 - City','Address 1 - Country'];
+  const rows=items.map(x=>{const[f,l]=splitName(x.name);const full=[x.addr,city,'Colombia'].filter(Boolean).join(', ');return[f,l,(label?label+' ::: ':'')+'* myContacts','Mobile',fmtPhone(x.phone),'Home',full,x.addr,city,'Colombia']});
+  return[head,...rows].map(r=>r.map(q).join(',')).join('\r\n')+'\r\n';
+}
+const ve=s=>String(s||'').replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1');
+function vcf(){
+  const label=$('f-label').value.trim(),city=$('f-city').value.trim();
+  return items.map(x=>{const[f,l]=splitName(x.name);return['BEGIN:VCARD','VERSION:3.0',`N:${ve(l)};${ve(f)};;;`,`FN:${ve(x.name)}`,`TEL;TYPE=CELL:${fmtPhone(x.phone)}`,x.addr?`ADR;TYPE=HOME:;;${ve(x.addr)};${ve(city)};;;Colombia`:'',label?`CATEGORIES:${ve(label)}`:'','END:VCARD'].filter(Boolean).join('\r\n')}).join('\r\n')+'\r\n';
+}
+let dl=null;
+if(window.claude)window.claude.use('downloads').then(d=>dl=d).catch(()=>{});
+async function save(filename,text,mime){
+  const msg=$('expMsg');
+  if(!items.length){msg.textContent='Primero guarda alguna boleta.';msg.className='msg bad';return}
+  try{
+    if(dl){await dl.save({filename,data:new Blob([text],{type:mime})})}
+    else if(window.claude){msg.textContent='Aquí no se puede descargar. Usa «Copiar texto CSV», pégalo en una nota y guárdala como boletas.csv.';msg.className='msg bad';return}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+    msg.textContent=`Listo: ${filename} con ${items.length} contactos.`;msg.className='msg good';
+  }catch(e){msg.textContent='No se descargó. Intenta de nuevo o usa «Copiar texto CSV».';msg.className='msg bad'}
+}
+$('dlCsv').onclick=()=>save('boletas-contactos.csv',csv(),'text/csv');
+$('dlVcf').onclick=()=>save('boletas-contactos.vcf',vcf(),'text/vcard');
+$('copyCsv').onclick=async()=>{const msg=$('expMsg');try{await navigator.clipboard.writeText(csv());msg.textContent='Texto copiado.';msg.className='msg good'}catch(e){msg.textContent='No se pudo copiar.';msg.className='msg bad'}};
+['f-label','f-city'].forEach(i=>{try{const v=localStorage.getItem('boletas-'+i);if(v!==null)$(i).value=v}catch(e){}$(i).addEventListener('input',()=>{try{localStorage.setItem('boletas-'+i,$(i).value)}catch(e){}})});
+$('wipe').onclick=()=>{$('cN').textContent=items.length;$('confirm').style.display='block'};
+$('wipeNo').onclick=()=>$('confirm').style.display='none';
+$('wipeYes').onclick=()=>{items=[];store();render();$('confirm').style.display='none';$('expMsg').textContent='Lista borrada.';$('expMsg').className='msg good'};
+
+render();
+window._parse=parse;
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
