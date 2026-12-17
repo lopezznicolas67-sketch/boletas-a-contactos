@@ -63,7 +63,7 @@ a{color:inherit}
 <section id="nueva">
 <h2>Nueva boleta</h2>
 <button id="mic" type="button"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12z"/></svg><span id="micTxt">Tocar y leer la boleta</span></button>
-<p class="tip" id="micTip">Di por ejemplo: «Alba Ligia Sánchez, celular 316 779 1516, dirección calle 3 sur número 8 18 Comuneros».</p>
+<p class="tip" id="micTip">Di por ejemplo: «Alba Ligia Sánchez, celular 316 779 1516, dirección calle 3 sur número 8 guion 18 Comuneros». Decir «guion» entre los números de la placa evita que se junten.</p>
 
 <label for="f-text">Texto dictado o pegado</label>
 <textarea id="f-text" placeholder="También puedes tocar el micrófono del teclado del celular, o pegar aquí el texto de Google Lens."></textarea>
@@ -135,13 +135,20 @@ const SMALL=new Set(['de','del','la','las','los','y']);
 const titleCase=s=>s.toLowerCase().split(/\s+/).filter(Boolean).map((w,i)=>i&&SMALL.has(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
 const digits=s=>s.replace(/\D/g,'');
 function normPhone(s){let d=digits(s);if(d.length===12&&d.startsWith('57'))d=d.slice(2);return d}
+const ORD={primer:1,primero:1,primera:1,segundo:2,segunda:2,tercer:3,tercero:3,tercera:3,cuarto:4,cuarta:4,quinto:5,quinta:5,sexto:6,sexta:6,'séptimo':7,'séptima':7,septimo:7,septima:7,octavo:8,octava:8,noveno:9,novena:9,'décimo':10,'décima':10,decimo:10,decima:10,once:11,doce:12,trece:13,catorce:14,quince:15,'dieciséis':16,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintiuna:21,'veintidós':22,veintidos:22,'veintitrés':23,veintitres:23,veinticuatro:24,veinticinco:25,'veintiséis':26,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,diez:10};
+const ORDRE=new RegExp('(^|[^\\p{L}])('+Object.keys(ORD).join('|')+')(?=[^\\p{L}]|$)','giu');
 function cleanAddr(s){
-  s=s.replace(/\b(n[uú]mero|no\.?|nro\.?)(?=\s*\d)/gi,'#').replace(/\bguion\b|\bguión\b/gi,'-');
-  s=s.replace(/#\s*(\d+\s?[a-zA-Z]?)\s*[-\s]\s*(\d+)/g,(m,a,b)=>'#'+a.replace(/\s/g,'')+'-'+b);
+  s=' '+s+' ';
+  s=s.replace(ORDRE,(m,p,w)=>p+ORD[w.toLowerCase()]);
+  s=s.replace(/(\d0)\s+y\s+(\d)(?!\d)/g,(m,a,b)=>String(+a+ +b));
+  s=s.replace(/(^|[^\p{L}])(n[uú]mero|no\.?|nro\.?|n°)(?=\s*\d)/giu,'$1#').replace(/(^|[^\p{L}])gui[oó]n(?=[^\p{L}])/giu,'$1-');
+  s=s.replace(/(\d)\s+(con|-)\s+(\d)/gi,'$1-$3');
+  s=s.replace(/#\s*(\d+)\s*([a-zA-Z](?![a-zA-Z]))?\s*(?:-\s*|,\s*|\s+)(\d+)/g,(m,a,l,b)=>'#'+a+(l?l.toUpperCase():'')+'-'+b);
+  s=s.replace(/#\s*(\d{3,4})(?![\d-])/g,(m,d)=>'#'+(d.length===3?d[0]+'-'+d.slice(1):d.slice(0,2)+'-'+d.slice(2)));
   s=s.replace(/\s+/g,' ').replace(/^[\s,.:;-]+|[\s,.:;]+$/g,'');
   return s.charAt(0).toUpperCase()+s.slice(1);
 }
-function cleanName(s){return titleCase(s.replace(/\b(se llama|el nombre es|nombre)\b/gi,' ').replace(/[^\p{L}\s'.-]/gu,' ').trim())}
+function cleanName(s){return titleCase(s.replace(/\b(se llama|el nombre es|nombre)\b/gi,' ').replace(/[^\p{L}\s'.-]/gu,' ').replace(/^[\s.'-]+|[\s.'-]+$/g,'').trim())}
 function findPhone(t){
   const re=/\+?\d[\d\s.\-]{5,}\d/g;let m;
   while((m=re.exec(t))){
