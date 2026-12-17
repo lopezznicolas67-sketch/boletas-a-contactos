@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1230);--ink:light-dark(#0d1433,#eef1ff);--mute:light-dark(#4a5275,#aab3d9);--blue:#1739c9;--band:light-dark(#1739c9,#14246e);--red:#e0263a;--card:light-dark(#f1f4ff,#141d48);--line:light-dark(#cfd6f3,#2a3670);--ok:light-dark(#0b7a3b,#4fd38a);--warn:light-dark(#b3261e,#ff8a8f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:light-dark(#ffffff,#0b1230);--ink:light-dark(#0d1433,#eef1ff);--mute:light-dark(#4a5275,#aab3d9);--blue:#1739c9;--band:light-dark(#1739c9,#14246e);--red:#e0263a;--card:light-dark(#f1f4ff,#141d48);--line:light-dark(#cfd6f3,#2a3670);--ok:light-dark(#0b7a3b,#4fd38a);--warn:light-dark(#b3261e,#ff8a8f)}
+
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
 header{background:var(--band);color:#fff;padding:22px 16px 26px}
@@ -62,7 +62,7 @@ li .gtag.ok{color:var(--ok)}
 <body>
 <header><div>
 <h1>Boletas a contactos</h1>
-<p>Lee cada boleta, revisa los datos y guárdala. Al final descargas el archivo para Google Contactos.</p>
+<p>Lee cada boleta, revisa los datos y guárdala. Se crea sola en Google Contactos.</p>
 <span id="count">0 boletas guardadas</span>
 </div></header>
 <main>
@@ -113,29 +113,16 @@ li .gtag.ok{color:var(--ok)}
 </section>
 
 <section id="exportar">
-<h2>Pasar a Google Contactos</h2>
+<h2>Opciones</h2>
 <div class="two">
 <div><label for="f-label">Grupo (etiqueta en Contactos)</label>
 <input id="f-label" value="Rifa fin de año 2026"></div>
 <div><label for="f-city">Ciudad (opcional)</label>
 <input id="f-city" placeholder="Ej: Bogotá"></div>
 </div>
-<div class="row">
-<button class="main" type="button" id="dlCsv">Descargar contactos (Google)</button>
-<button type="button" id="dlVcf">Descargar vCard (celular)</button>
-<button type="button" id="copyCsv">Copiar texto CSV</button>
-</div>
 <p class="msg" id="expMsg" aria-live="polite"></p>
-<h2 style="margin-top:20px">Cómo importar</h2>
-<ol>
-<li>Toca «Descargar contactos (Google)». Se guarda un archivo llamado boletas-contactos.csv.</li>
-<li>Abre <a href="https://contacts.google.com" target="_blank" rel="noopener">contacts.google.com</a> con la cuenta de Google donde quieres los contactos.</li>
-<li>Toca «Importar» (en el menú de la izquierda; en celular, abre el menú ☰ primero).</li>
-<li>Elige el archivo boletas-contactos.csv y toca «Importar». Quedan todos juntos con la etiqueta del grupo.</li>
-<li>Si importas por partes, borra la lista aquí después de importar para no repetir contactos.</li>
-</ol>
-<div class="row"><button type="button" class="danger" id="wipe">Borrar toda la lista</button></div>
-<div id="confirm"><p style="margin:0 0 8px">¿Seguro? Se borran las <b id="cN">0</b> boletas de esta lista. Hazlo solo si ya las importaste.</p>
+<div class="row"><button type="button" class="danger" id="wipe">Borrar toda la lista de esta página</button></div>
+<div id="confirm"><p style="margin:0 0 8px">¿Seguro? Se borran las <b id="cN">0</b> boletas de esta lista. Los contactos que ya están en Google no se borran.</p>
 <div class="row" style="margin:0"><button type="button" class="danger" id="wipeYes">Sí, borrar todo</button><button type="button" id="wipeNo">Cancelar</button></div></div>
 </section>
 </main>
@@ -322,9 +309,6 @@ async function save(filename,text,mime){
     msg.textContent=`Listo: ${filename} con ${items.length} contactos.`;msg.className='msg good';
   }catch(e){msg.textContent='No se descargó. Intenta de nuevo o usa «Copiar texto CSV».';msg.className='msg bad'}
 }
-$('dlCsv').onclick=()=>save('boletas-contactos.csv',csv(),'text/csv');
-$('dlVcf').onclick=()=>save('boletas-contactos.vcf',vcf(),'text/vcard');
-$('copyCsv').onclick=async()=>{const msg=$('expMsg');try{await navigator.clipboard.writeText(csv());msg.textContent='Texto copiado.';msg.className='msg good'}catch(e){msg.textContent='No se pudo copiar.';msg.className='msg bad'}};
 ['f-label','f-city'].forEach(i=>{try{const v=localStorage.getItem('boletas-'+i);if(v!==null)$(i).value=v}catch(e){}$(i).addEventListener('input',()=>{try{localStorage.setItem('boletas-'+i,$(i).value)}catch(e){}})});
 $('wipe').onclick=()=>{$('cN').textContent=items.length;$('confirm').style.display='block'};
 $('wipeNo').onclick=()=>$('confirm').style.display='none';
