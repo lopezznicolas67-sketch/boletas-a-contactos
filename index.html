@@ -331,7 +331,7 @@ $('wipeNo').onclick=()=>$('confirm').style.display='none';
 $('wipeYes').onclick=()=>{items=[];store();render();$('confirm').style.display='none';$('expMsg').textContent='Lista borrada.';$('expMsg').className='msg good'};
 
 /* ---------- Google Contactos ---------- */
-const CLIENT_ID='';
+const CLIENT_ID='322653828788-13g1iv2n2qk8rbpidnmblb1hol027rei.apps.googleusercontent.com';
 const SCOPE='https://www.googleapis.com/auth/contacts';
 const G={on:false,client:null,token:null,exp:0,groups:{},busy:false,after:null};
 try{const t=JSON.parse(localStorage.getItem('boletas-gtok')||'null');if(t&&t.exp>Date.now()+60000){G.token=t.token;G.exp=t.exp}}catch(e){}
