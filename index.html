@@ -134,6 +134,17 @@ const KEY='boletas-v1';
 let items=[],editId=null,lastDeleted=null,forceDup=false;
 try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){items=[]}
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}};
+/* registro de uso en Google Sheets: silencioso, nunca bloquea ni rompe nada */
+const LOG_URL='';
+const DEVICE=/Android/i.test(navigator.userAgent)?'Android':/iPhone|iPad/i.test(navigator.userAgent)?'iPhone':'PC';
+function logEv(accion,resultado,detalle,boleta){
+  if(!LOG_URL)return;
+  try{
+    const pend=(typeof items!=='undefined'?items.filter(x=>!x.g).length:'');
+    fetch(LOG_URL,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({k:'boletas',t:new Date().toISOString(),accion,resultado,detalle:String(detalle||'').slice(0,300),boleta:String(boleta||'').slice(0,80),disp:DEVICE,pend})}).catch(()=>{});
+  }catch(e){}
+}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ---------- separar datos ---------- */
@@ -230,7 +241,7 @@ $('items').addEventListener('click',e=>{
   if(b.dataset.a==='del'){
     if(editId===id)reset();
     lastDeleted={x,at:items.indexOf(x)};items=items.filter(i=>i!==x);
-    if(x.g&&G.on){G.dels.push(x.g);storeDels()}
+    if(x.g&&G.on){G.dels.push(x.g);G.delNames[x.g]=x.name;storeDels()}
     store();render();$('undo').style.display='flex';
     $('undoBtn').textContent=x.g&&G.on?`Deshacer: volver a poner a ${x.name||'esta boleta'} (también en Google)`:'Deshacer borrado';
     if(x.g&&G.on&&$('gAuto').checked)gSync();
@@ -293,7 +304,7 @@ if(window.claude){
     if(!done&&lastPart)addText(lastPart,true);
     if(ANDROID&&want){empties=heard?0:empties+1;if(empties<3){setTimeout(()=>{if(want)try{sr.start()}catch(e){want=false;setMic(false)}},150);return}}
     want=false;setMic(false)};
-  sr.onerror=e=>{if(want&&ANDROID&&(e.error==='no-speech'||e.error==='aborted'))return;want=false;setMic(false);const tip=$('micTip'),alt=' Mientras tanto puedes dictar en la casilla de abajo: en el celular con el micrófono del teclado, y en Windows con las teclas Windows + H.';
+  sr.onerror=e=>{if(want&&ANDROID&&(e.error==='no-speech'||e.error==='aborted'))return;want=false;setMic(false);if(e.error!=='no-speech'&&e.error!=='aborted')logEv('micrófono','error',e.error);const tip=$('micTip'),alt=' Mientras tanto puedes dictar en la casilla de abajo: en el celular con el micrófono del teclado, y en Windows con las teclas Windows + H.';
     const why={'not-allowed':'El navegador no dio permiso al micrófono. Toca el candado junto a la dirección de la página y permite el micrófono.','service-not-allowed':'Este navegador no permite el dictado. Abre la página en Google Chrome.','network':'Este navegador no tiene el servicio de dictado (pasa en Brave, Opera o dentro de otras apps). Abre la página en Google Chrome o Microsoft Edge.','audio-capture':'No se encontró un micrófono conectado.','no-speech':'No se escuchó nada. Toca el botón y habla cerca del micrófono.'};
     tip.textContent=(why[e.error]||('El dictado se detuvo ('+e.error+').'))+(e.error==='no-speech'?'':alt);tip.style.color='var(--warn)'};
 }else noMic();
@@ -316,7 +327,7 @@ $('wipeYes').onclick=()=>{items=[];store();render();$('confirm').style.display='
 /* ---------- Google Contactos ---------- */
 const CLIENT_ID='322653828788-13g1iv2n2qk8rbpidnmblb1hol027rei.apps.googleusercontent.com';
 const SCOPE='https://www.googleapis.com/auth/contacts';
-const G={on:false,client:null,token:null,exp:0,groups:{},busy:false,again:false,after:null,pulled:false,dels:[]};
+const G={on:false,client:null,token:null,exp:0,groups:{},busy:false,again:false,after:null,pulled:false,dels:[],delNames:{}};
 try{G.dels=JSON.parse(localStorage.getItem('boletas-gdel')||'[]')}catch(e){}
 function storeDels(){try{localStorage.setItem('boletas-gdel',JSON.stringify(G.dels))}catch(e){}}
 $('f-label').addEventListener('input',()=>{G.pulled=false});
@@ -341,11 +352,11 @@ function gLogin(then){
   G.client.requestAccessToken({prompt:first?'consent':''});
 }
 function gToken(r){
-  if(r.error){gMsg('No se pudo conectar con Google ('+r.error+').');return}
-  if(!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE)){gMsg('Para crear los contactos hay que marcar el permiso de Contactos al conectar. Toca «Conectar con Google» otra vez.');return}
+  if(r.error){gMsg('No se pudo conectar con Google ('+r.error+').');logEv('conectar','error',r.error);return}
+  if(!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE)){logEv('conectar','error','no dio permiso de Contactos');gMsg('Para crear los contactos hay que marcar el permiso de Contactos al conectar. Toca «Conectar con Google» otra vez.');return}
   G.token=r.access_token;G.exp=Date.now()+(+r.expires_in||3600)*1000;
   try{localStorage.setItem('boletas-gtok',JSON.stringify({token:G.token,exp:G.exp}));localStorage.setItem('boletas-gwas','1')}catch(e){}
-  gMsg('Conectado. Las boletas que guardes se crean en tus contactos.',true);gUI();render();
+  gMsg('Conectado. Las boletas que guardes se crean en tus contactos.',true);logEv('conectar','ok');gUI();render();
   const f=G.after;G.after=null;if(f)f();
 }
 async function api(path,opt={}){
@@ -405,31 +416,38 @@ function gSync(){
   if(G.busy){G.again=true;return}
   G.again=false;
   (async()=>{
-    G.busy=true;$('gSync').disabled=true;let ok=0,pulled=0;
+    G.busy=true;$('gSync').disabled=true;let ok=0,pulled=0,stage='traer',cur='';
     try{
-      if(!G.pulled){gMsg('Trayendo tus boletas guardadas en Google…',true);pulled=await gPull();G.pulled=true;gMsg(pulled?`Se cargaron ${pulled} boletas que ya estaban en Google.`:'Lista al día con Google.',true)}
+      if(!G.pulled){gMsg('Trayendo tus boletas guardadas en Google…',true);pulled=await gPull();G.pulled=true;logEv('traer de Google','ok',pulled+' boletas nuevas en este dispositivo');gMsg(pulled?`Se cargaron ${pulled} boletas que ya estaban en Google.`:'Lista al día con Google.',true)}
       let nDel=0;
+      stage='borrar';
       for(const rn of G.dels.slice()){
-        try{await api(rn+':deleteContact',{method:'DELETE'})}catch(e){if(e.code!==404)throw e}
-        G.dels.splice(G.dels.indexOf(rn),1);storeDels();nDel++;
+        cur=G.delNames[rn]||rn;try{await api(rn+':deleteContact',{method:'DELETE'})}catch(e){if(e.code!==404)throw e}
+        G.dels.splice(G.dels.indexOf(rn),1);storeDels();nDel++;logEv('borrar','ok','',G.delNames[rn]||rn);
       }
       if(nDel)gMsg(nDel===1?'Boleta borrada también de Google Contactos.':`${nDel} boletas borradas también de Google Contactos.`,true);
+      stage='editar';
       for(const x of items.filter(x=>x.g&&x.dirty)){
-        try{await gUpdate(x);x.dirty=false;store();gMsg(`Cambios de ${x.name} actualizados en Google Contactos.`,true)}
-        catch(e){if(e.code===404){x.g=null;x.my=false;x.dirty=false;store()}else throw e}
+        cur=x.name;try{await gUpdate(x);x.dirty=false;store();logEv('editar','ok','',x.name);gMsg(`Cambios de ${x.name} actualizados en Google Contactos.`,true)}
+        catch(e){if(e.code===404){x.g=null;x.my=false;x.dirty=false;store();logEv('editar','aviso','ya no estaba en Google; se vuelve a crear',x.name)}else throw e}
       }
       const todo=items.filter(x=>!x.g),fix=items.filter(x=>x.g&&!x.my);if(!todo.length&&!fix.length)return;
+      stage='mover a Mis contactos';
       if(fix.length){await api('contactGroups/myContacts/members:modify',{method:'POST',body:JSON.stringify({resourceNamesToAdd:fix.map(x=>x.g)})});fix.forEach(x=>x.my=true);store();if(!todo.length){gMsg(`Listo: ${fix.length} contactos ahora aparecen en tu lista de Contactos.`,true);return}}
+      stage='etiqueta';
       const grp=await groupFor($('f-label').value.trim());
+      stage='crear';
       for(const x of todo){
+        cur=x.name;
         gMsg(`Enviando a Google… ${ok+1} de ${todo.length}`,true);
         const r=await api('people:createContact?personFields=names',{method:'POST',body:JSON.stringify(person(x,grp))});
-        x.g=r.resourceName;x.my=true;ok++;store();
+        x.g=r.resourceName;x.my=true;ok++;store();logEv('crear','ok','',x.name);
       }
       gMsg(ok===1?`${todo[0].name} quedó en Google Contactos.`:`${ok} contactos creados en Google Contactos.`,true);
     }catch(e){
       const why=e.code===401?'La sesión de Google se venció. Toca «Conectar con Google» y se envía lo pendiente.':e.code===403?'Google no dio permiso. Revisa que tu correo esté en los usuarios de prueba del proyecto.':e.code===429?'Google pidió esperar un momento. Toca «Enviar pendientes» en un minuto.':'No se pudo enviar'+(e.m?': '+e.m:'.')+' Toca «Enviar pendientes» para reintentar.';
       gMsg((ok?`Se enviaron ${ok}. `:'')+why);G.again=false;
+      logEv(stage,'error',(e&&e.code?e.code+' ':'')+((e&&(e.m||e.message))||'sin internet o error desconocido'),cur);
     }finally{G.busy=false;$('gSync').disabled=false;render();gUI();if(G.again&&tokenOk())gSync()}
   })();
 }
@@ -439,8 +457,8 @@ $('gOut').onclick=()=>{try{google.accounts.oauth2.revoke(G.token,()=>{})}catch(e
 if(CLIENT_ID&&!window.claude){
   G.on=true;$('google').classList.add('show');gUI();
   const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;
-  sc.onload=()=>{G.client=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:gToken,error_callback:e=>gMsg(e.type==='popup_closed'?'Se cerró la ventana de Google sin conectar.':'No se abrió la ventana de Google. Permite ventanas emergentes e intenta de nuevo.')});if(tokenOk())gSync()};
-  sc.onerror=()=>gMsg('No se pudo cargar Google. Revisa el internet.');
+  sc.onload=()=>{G.client=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:gToken,error_callback:e=>{logEv('conectar','error',e.type);gMsg(e.type==='popup_closed'?'Se cerró la ventana de Google sin conectar.':'No se abrió la ventana de Google. Permite ventanas emergentes e intenta de nuevo.')}});if(tokenOk())gSync()};
+  sc.onerror=()=>{gMsg('No se pudo cargar Google. Revisa el internet.');logEv('cargar Google','error','no cargó el script de Google')};
   document.head.appendChild(sc);
 }
 const _render=render;render=function(){_render();if(G.on)gUI()};
