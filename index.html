@@ -147,8 +147,9 @@ const ORDRE=new RegExp('(^|[^\\p{L}])('+Object.keys(ORD).join('|')+')(?=[^\\p{L}
 function cleanAddr(s){
   s=' '+s+' ';
   s=s.replace(ORDRE,(m,p,w)=>p+ORD[w.toLowerCase()]);
+  s=s.replace(/(\d+)\s*\.?\s*[ªº°](?![\d])/g,(m,d,o,rest)=>d+' ');
   s=s.replace(/(\d0)\s+y\s+(\d)(?!\d)/g,(m,a,b)=>String(+a+ +b));
-  s=s.replace(/(^|[^\p{L}])(n[uú]mero|no\.?|nro\.?|n°)(?=\s*\d)/giu,'$1#').replace(/(^|[^\p{L}])gui[oó]n(?=[^\p{L}])/giu,'$1-');
+  s=s.replace(/(^|[^\p{L}])(n[uú]mero|no\.?|nro\.?|n\.?\s?[º°])(?=\s*\d)/giu,'$1#').replace(/(^|[^\p{L}])gui[oó]n(?=[^\p{L}])/giu,'$1-');
   s=s.replace(/(\d)\s+(con|-)\s+(\d)/gi,'$1-$3');
   s=s.replace(/#\s*(\d+)\s*([a-zA-Z](?![a-zA-Z]))?\s*(?:-\s*|,\s*|\s+)(\d+)/g,(m,a,l,b)=>'#'+a+(l?l.toUpperCase():'')+'-'+b);
   s=s.replace(/#\s*(\d{3,4})(?![\d-])/g,(m,d)=>'#'+(d.length===3?d[0]+'-'+d.slice(1):d.slice(0,2)+'-'+d.slice(2)));
@@ -167,13 +168,13 @@ function findPhone(t){
       return{start:m.index,end,num:d.slice(skip,skip+10)};
     }
   }
-  const any=t.match(/\+?\d[\d\s.\-]{5,}\d/);
+  const any=[...t.matchAll(/\+?\d[\d\s.\-]{5,}\d/g)].find(x=>digits(x[0]).length>=7);
   return any?{start:any.index,end:any.index+any[0].length,num:digits(any[0])}:null;
 }
 function parse(raw){
   let t=' '+raw.replace(/\n/g,' ')+' ';
   t=t.replace(/(^|[^\p{L}])(cero|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)(?=[^\p{L}])/giu,(m,p,w)=>p+NUM[w.toLowerCase()]);
-  const KW=/(^|[^\p{L}])(nombre|celular|cel|tel[eé]fono|whatsapp|direcci[oó]n)\s*[:.]?/giu;
+  const KW=/(^|[^\p{L}])(nombre|celular|cel|tel[eé]fono|whatsapp|direcci[oó]n)(?![\p{L}])\s*[:.]?/giu;
   const marks=[];let m;
   while((m=KW.exec(t)))marks.push({k:m[2].toLowerCase(),s:m.index+m[1].length,e:KW.lastIndex});
   let name='',phone='',addr='',rest='';
@@ -219,17 +220,31 @@ function check(){
 function render(){
   const n=items.length;$('count').textContent=n===1?'1 boleta guardada':`${n} boletas guardadas`;
   const q=$('f-search').value.trim().toLowerCase();
-  const counts={};items.forEach(x=>counts[x.phone]=(counts[x.phone]||0)+1);
+  const counts={};items.forEach(x=>{if(x.phone)counts[x.phone]=(counts[x.phone]||0)+1});
   const list=items.filter(x=>!q||(x.name+' '+x.phone+' '+x.addr).toLowerCase().includes(q)).slice().reverse();
-  $('items').innerHTML=list.length?list.map(x=>`<li class="${counts[x.phone]>1?'dup':''}" data-id="${esc(x.id)}"><div><b>${esc(x.name||'(sin nombre)')}</b><span>${esc(x.phone)}${counts[x.phone]>1?' · repetido':''}</span><span>${esc(x.addr)}</span>${G.on?`<span class="gtag ${x.g?'ok':''}">${x.g?'En Google Contactos':'Pendiente de enviar a Google'}</span>`:''}</div><div class="acts"><button type="button" data-a="edit">Editar</button><button type="button" class="danger" data-a="del">Borrar</button></div></li>`).join(''):`<li class="empty" style="display:block;border:0;background:none;padding:0">${n?'Nada coincide con la búsqueda.':'Aún no hay boletas. La primera que guardes aparece aquí.'}</li>`;
+  $('items').innerHTML=list.length?list.map(x=>`<li class="${counts[x.phone]>1?'dup':''}" data-id="${esc(x.id)}"><div><b>${esc(x.name||'(sin nombre)')}</b><span>${esc(x.phone)}${counts[x.phone]>1?' · repetido':''}</span><span>${esc(x.addr)}</span>${G.on?`<span class="gtag ${x.g&&!x.dirty?'ok':''}">${!x.g?'Pendiente de enviar a Google':x.dirty?'Cambios pendientes de enviar a Google':'En Google Contactos'}</span>`:''}</div><div class="acts"><button type="button" data-a="edit">Editar</button><button type="button" class="danger" data-a="del">Borrar</button></div></li>`).join(''):`<li class="empty" style="display:block;border:0;background:none;padding:0">${n?'Nada coincide con la búsqueda.':'Aún no hay boletas. La primera que guardes aparece aquí.'}</li>`;
 }
 $('items').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   const id=b.closest('li').dataset.id,x=items.find(i=>i.id===id);if(!x)return;
-  if(b.dataset.a==='del'){lastDeleted={x,at:items.indexOf(x)};items=items.filter(i=>i!==x);store();render();$('undo').style.display='flex'}
+  if(b.dataset.a==='del'){
+    if(editId===id)reset();
+    lastDeleted={x,at:items.indexOf(x)};items=items.filter(i=>i!==x);
+    if(x.g&&G.on){G.dels.push(x.g);storeDels()}
+    store();render();$('undo').style.display='flex';
+    $('undoBtn').textContent=x.g&&G.on?`Deshacer: volver a poner a ${x.name||'esta boleta'} (también en Google)`:'Deshacer borrado';
+    if(x.g&&G.on&&$('gAuto').checked)gSync();
+  }
   else{editId=id;$('f-name').value=x.name;$('f-phone').value=x.phone;$('f-addr').value=x.addr;$('save').textContent='Guardar cambios';check();$('nueva').scrollIntoView({behavior:'smooth'});$('f-name').focus()}
 });
-$('undoBtn').onclick=()=>{if(lastDeleted){items.splice(lastDeleted.at,0,lastDeleted.x);lastDeleted=null;store();render()}$('undo').style.display='none'};
+$('undoBtn').onclick=()=>{
+  if(lastDeleted){
+    const x=lastDeleted.x;
+    if(x.g){const i=G.dels.indexOf(x.g);if(i>=0){G.dels.splice(i,1);storeDels()}else if(G.on){x.g=null;x.my=false;x.dirty=false}}
+    items.splice(Math.min(lastDeleted.at,items.length),0,x);lastDeleted=null;store();render();
+    if(G.on&&!x.g&&$('gAuto').checked)gSync();
+  }
+  $('undo').style.display='none'};
 $('f-search').addEventListener('input',render);
 
 function reset(){['f-text','f-name','f-phone','f-addr'].forEach(i=>$(i).value='');editId=null;$('save').textContent='Guardar boleta';check()}
@@ -239,10 +254,10 @@ $('form').addEventListener('submit',e=>{
   if(phone.length!==10){check();$('f-phone').focus();return}
   const dup=items.find(x=>x.phone===phone&&x.id!==editId);
   if(dup&&!forceDup){forceDup=true;$('phoneMsg').textContent=`Ya está guardado para ${dup.name}. Toca «Guardar» otra vez si igual quieres guardarlo.`;$('phoneMsg').className='msg bad';return}
-  if(editId){const x=items.find(i=>i.id===editId);if(x)Object.assign(x,{name,phone,addr})}
+  const ed=editId&&items.find(i=>i.id===editId);
+  if(ed){Object.assign(ed,{name,phone,addr});if(ed.g)ed.dirty=true}
   else items.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,phone,addr,at:new Date().toISOString()});
-  const wasSent=editId&&items.find(i=>i.id===editId)?.g;
-  store();render();$('saved').textContent=`Guardada: ${name}. Lista para la siguiente boleta.`+(wasSent?' (El cambio no se envía a Google: ese contacto ya estaba allá, corrígelo en Contactos.)':'');reset();$('mic').focus();
+  store();render();$('saved').textContent=ed?`Cambios guardados: ${name}.`:`Guardada: ${name}. Lista para la siguiente boleta.`;reset();$('mic').focus();
   if(G.on&&$('gAuto').checked)gSync();
 });
 $('clear').onclick=reset;
@@ -257,6 +272,7 @@ function setMic(on){listening=on;mic.classList.toggle('on',on);$('micTxt').textC
 function addText(txt,final){const ta=$('f-text');ta.value=(base+(base&&txt?' ':'')+txt).trim();if(final){base=ta.value;fill()}}
 function noMic(){mic.style.display='none';$('micTip').textContent='Para dictar, toca el campo de abajo y usa el micrófono del teclado del celular. También puedes pegar el texto de Google Lens.'}
 const NativeSR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const ANDROID=/Android/i.test(navigator.userAgent);let want=false,empties=0,heard=false,done=false,lastPart='';
 if(window.claude){
   mic.disabled=true;
   window.claude.use('dictation').then(d=>{
@@ -267,48 +283,31 @@ if(window.claude){
     d.onState(({state})=>setMic(state==='listening'));
   }).catch(noMic);
 }else if(NativeSR){
-  sr=new NativeSR();sr.lang='es-CO';sr.interimResults=true;sr.continuous=true;
-  sr.onresult=e=>{let fin='',part='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else part+=r[0].transcript}if(fin)addText(fin.trim(),true);else addText(part.trim(),false)};
-  sr.onend=()=>setMic(false);
-  sr.onerror=e=>{setMic(false);const tip=$('micTip'),alt=' Mientras tanto puedes dictar en la casilla de abajo: en el celular con el micrófono del teclado, y en Windows con las teclas Windows + H.';
+  sr=new NativeSR();sr.lang='es-CO';sr.interimResults=true;sr.continuous=!ANDROID;
+  sr.onstart=()=>{heard=false;done=false;lastPart=''};
+  sr.onresult=e=>{
+    if(ANDROID){let fin='',part='';for(let i=0;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else part+=r[0].transcript}
+      heard=true;if(fin){if(!done){done=true;addText(fin.trim(),true)}}else{lastPart=part.trim();addText(lastPart,false)}return}
+    let fin='',part='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else part+=r[0].transcript}if(fin)addText(fin.trim(),true);else addText(part.trim(),false)};
+  sr.onend=()=>{
+    if(!done&&lastPart)addText(lastPart,true);
+    if(ANDROID&&want){empties=heard?0:empties+1;if(empties<3){setTimeout(()=>{if(want)try{sr.start()}catch(e){want=false;setMic(false)}},150);return}}
+    want=false;setMic(false)};
+  sr.onerror=e=>{if(want&&ANDROID&&(e.error==='no-speech'||e.error==='aborted'))return;want=false;setMic(false);const tip=$('micTip'),alt=' Mientras tanto puedes dictar en la casilla de abajo: en el celular con el micrófono del teclado, y en Windows con las teclas Windows + H.';
     const why={'not-allowed':'El navegador no dio permiso al micrófono. Toca el candado junto a la dirección de la página y permite el micrófono.','service-not-allowed':'Este navegador no permite el dictado. Abre la página en Google Chrome.','network':'Este navegador no tiene el servicio de dictado (pasa en Brave, Opera o dentro de otras apps). Abre la página en Google Chrome o Microsoft Edge.','audio-capture':'No se encontró un micrófono conectado.','no-speech':'No se escuchó nada. Toca el botón y habla cerca del micrófono.'};
     tip.textContent=(why[e.error]||('El dictado se detuvo ('+e.error+').'))+(e.error==='no-speech'?'':alt);tip.style.color='var(--warn)'};
 }else noMic();
 if(!window.claude&&!NativeSR)$('micTip').textContent='Este navegador no tiene dictado. Abre la página en Google Chrome, o dicta en la casilla de abajo: en el celular con el micrófono del teclado, y en Windows con las teclas Windows + H.';
 mic.onclick=()=>{
-  if(listening){if(cd)cd.stop().catch(()=>{});if(sr)sr.stop();return}
+  if(listening){want=false;if(cd)cd.stop().catch(()=>{});if(sr){try{sr.stop()}catch(e){}setMic(false)}return}
   $('f-text').value='';base='';$('saved').textContent='';$('micTip').style.color='';
   if(cd){cd.start().catch(err=>{setMic(false);if(String(err&&err.message||err).includes('not_granted'))noMic()})}
-  else if(sr){try{sr.start();setMic(true)}catch(e){}}
+  else if(sr){want=true;empties=0;try{sr.start();setMic(true)}catch(e){want=false}}
 };
 
-/* ---------- exportar ---------- */
+/* ---------- opciones ---------- */
 function splitName(n){const w=n.split(/\s+/).filter(Boolean);if(w.length<2)return[n,''];const k=w.length>=4?2:w.length===3?2:1;return[w.slice(0,k).join(' '),w.slice(k).join(' ')]}
-const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 const fmtPhone=p=>'+57 '+p.slice(0,3)+' '+p.slice(3);
-function csv(){
-  const label=$('f-label').value.trim(),city=$('f-city').value.trim();
-  const head=['First Name','Last Name','Labels','Phone 1 - Label','Phone 1 - Value','Address 1 - Label','Address 1 - Formatted','Address 1 - Street','Address 1 - City','Address 1 - Country'];
-  const rows=items.map(x=>{const[f,l]=splitName(x.name);const full=[x.addr,city,'Colombia'].filter(Boolean).join(', ');return[f,l,(label?label+' ::: ':'')+'* myContacts','Mobile',fmtPhone(x.phone),'Home',full,x.addr,city,'Colombia']});
-  return[head,...rows].map(r=>r.map(q).join(',')).join('\r\n')+'\r\n';
-}
-const ve=s=>String(s||'').replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1');
-function vcf(){
-  const label=$('f-label').value.trim(),city=$('f-city').value.trim();
-  return items.map(x=>{const[f,l]=splitName(x.name);return['BEGIN:VCARD','VERSION:3.0',`N:${ve(l)};${ve(f)};;;`,`FN:${ve(x.name)}`,`TEL;TYPE=CELL:${fmtPhone(x.phone)}`,x.addr?`ADR;TYPE=HOME:;;${ve(x.addr)};${ve(city)};;;Colombia`:'',label?`CATEGORIES:${ve(label)}`:'','END:VCARD'].filter(Boolean).join('\r\n')}).join('\r\n')+'\r\n';
-}
-let dl=null;
-if(window.claude)window.claude.use('downloads').then(d=>dl=d).catch(()=>{});
-async function save(filename,text,mime){
-  const msg=$('expMsg');
-  if(!items.length){msg.textContent='Primero guarda alguna boleta.';msg.className='msg bad';return}
-  try{
-    if(dl){await dl.save({filename,data:new Blob([text],{type:mime})})}
-    else if(window.claude){msg.textContent='Aquí no se puede descargar. Usa «Copiar texto CSV», pégalo en una nota y guárdala como boletas.csv.';msg.className='msg bad';return}
-    else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
-    msg.textContent=`Listo: ${filename} con ${items.length} contactos.`;msg.className='msg good';
-  }catch(e){msg.textContent='No se descargó. Intenta de nuevo o usa «Copiar texto CSV».';msg.className='msg bad'}
-}
 ['f-label','f-city'].forEach(i=>{try{const v=localStorage.getItem('boletas-'+i);if(v!==null)$(i).value=v}catch(e){}$(i).addEventListener('input',()=>{try{localStorage.setItem('boletas-'+i,$(i).value)}catch(e){}})});
 $('wipe').onclick=()=>{$('cN').textContent=items.length;$('confirm').style.display='block'};
 $('wipeNo').onclick=()=>$('confirm').style.display='none';
@@ -317,15 +316,19 @@ $('wipeYes').onclick=()=>{items=[];store();render();$('confirm').style.display='
 /* ---------- Google Contactos ---------- */
 const CLIENT_ID='322653828788-13g1iv2n2qk8rbpidnmblb1hol027rei.apps.googleusercontent.com';
 const SCOPE='https://www.googleapis.com/auth/contacts';
-const G={on:false,client:null,token:null,exp:0,groups:{},busy:false,after:null};
+const G={on:false,client:null,token:null,exp:0,groups:{},busy:false,again:false,after:null,pulled:false,dels:[]};
+try{G.dels=JSON.parse(localStorage.getItem('boletas-gdel')||'[]')}catch(e){}
+function storeDels(){try{localStorage.setItem('boletas-gdel',JSON.stringify(G.dels))}catch(e){}}
+$('f-label').addEventListener('input',()=>{G.pulled=false});
 try{const t=JSON.parse(localStorage.getItem('boletas-gtok')||'null');if(t&&t.exp>Date.now()+60000){G.token=t.token;G.exp=t.exp}}catch(e){}
 try{const a=localStorage.getItem('boletas-gauto');if(a!==null)$('gAuto').checked=a==='1'}catch(e){}
 $('gAuto').addEventListener('change',()=>{try{localStorage.setItem('boletas-gauto',$('gAuto').checked?'1':'0')}catch(e){}});
 const gMsg=(t,ok)=>{$('gMsg').textContent=t;$('gMsg').className='msg '+(ok?'good':'bad')};
 const tokenOk=()=>G.token&&G.exp>Date.now()+30000;
 function gUI(){
-  const n=items.filter(x=>!x.g).length,c=tokenOk();
-  $('gState').textContent=c?'Conectado a Google Contactos.':(G.token||localStorage.getItem('boletas-gwas')?'Sesión de Google vencida. Toca «Conectar con Google».':'No conectado.');
+  const n=items.filter(x=>!x.g||x.dirty).length+G.dels.length,c=tokenOk();
+  let was=false;try{was=!!localStorage.getItem('boletas-gwas')}catch(e){}
+  $('gState').textContent=c?'Conectado a Google Contactos.':(G.token||was?'Sesión de Google vencida. Toca «Conectar con Google».':'No conectado.');
   $('gState').className=c?'on':'';
   $('gConnect').style.display=c?'none':'';
   $('gOut').style.display=c?'':'none';
@@ -349,7 +352,7 @@ async function api(path,opt={}){
   const r=await fetch('https://people.googleapis.com/v1/'+path,{...opt,headers:{Authorization:'Bearer '+G.token,'Content-Type':'application/json'}});
   if(r.status===401){G.token=null;try{localStorage.removeItem('boletas-gtok')}catch(e){}gUI();throw{code:401}}
   if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:r.status,m}}
-  return r.json();
+  const txt=await r.text();return txt?JSON.parse(txt):{};
 }
 async function groupFor(label,create=true){
   if(!label)return null;
@@ -371,7 +374,7 @@ async function gPull(){
     for(const pr of r.responses||[]){
       const pe=pr.person;if(!pe)continue;
       const rn=pe.resourceName||pr.requestedResourceName;
-      if(items.some(x=>x.g===rn))continue;
+      if(items.some(x=>x.g===rn)||G.dels.includes(rn))continue;
       const phone=normPhone(pe.phoneNumbers?.[0]?.value||'');
       const local=phone&&items.find(x=>!x.g&&x.phone===phone);
       if(local){local.g=rn;local.my=true;continue}
@@ -388,13 +391,33 @@ function person(x,grp){
   if(grp)p.memberships.push({contactGroupMembership:{contactGroupResourceName:grp}});
   return p;
 }
+async function gUpdate(x){
+  const cur=await api(x.g+'?personFields=names,phoneNumbers,addresses');
+  const[f,l]=splitName(x.name),city=$('f-city').value.trim(),p={etag:cur.etag};
+  p.names=[{...(cur.names?.[0]||{}),givenName:f,familyName:l,displayName:undefined,unstructuredName:undefined}];
+  p.phoneNumbers=[{value:fmtPhone(x.phone),type:'mobile'},...(cur.phoneNumbers||[]).slice(1)];
+  const rest=(cur.addresses||[]).slice(1);
+  p.addresses=x.addr?[{streetAddress:x.addr,city:city||cur.addresses?.[0]?.city||undefined,country:'Colombia',type:'home'},...rest]:rest;
+  await api(x.g+':updateContact?updatePersonFields=names,phoneNumbers,addresses',{method:'PATCH',body:JSON.stringify(p)});
+}
 function gSync(){
   if(!tokenOk()){gLogin(gSync);return}
-  if(G.busy)return;
+  if(G.busy){G.again=true;return}
+  G.again=false;
   (async()=>{
     G.busy=true;$('gSync').disabled=true;let ok=0,pulled=0;
     try{
       if(!G.pulled){gMsg('Trayendo tus boletas guardadas en Google…',true);pulled=await gPull();G.pulled=true;gMsg(pulled?`Se cargaron ${pulled} boletas que ya estaban en Google.`:'Lista al día con Google.',true)}
+      let nDel=0;
+      for(const rn of G.dels.slice()){
+        try{await api(rn+':deleteContact',{method:'DELETE'})}catch(e){if(e.code!==404)throw e}
+        G.dels.splice(G.dels.indexOf(rn),1);storeDels();nDel++;
+      }
+      if(nDel)gMsg(nDel===1?'Boleta borrada también de Google Contactos.':`${nDel} boletas borradas también de Google Contactos.`,true);
+      for(const x of items.filter(x=>x.g&&x.dirty)){
+        try{await gUpdate(x);x.dirty=false;store();gMsg(`Cambios de ${x.name} actualizados en Google Contactos.`,true)}
+        catch(e){if(e.code===404){x.g=null;x.my=false;x.dirty=false;store()}else throw e}
+      }
       const todo=items.filter(x=>!x.g),fix=items.filter(x=>x.g&&!x.my);if(!todo.length&&!fix.length)return;
       if(fix.length){await api('contactGroups/myContacts/members:modify',{method:'POST',body:JSON.stringify({resourceNamesToAdd:fix.map(x=>x.g)})});fix.forEach(x=>x.my=true);store();if(!todo.length){gMsg(`Listo: ${fix.length} contactos ahora aparecen en tu lista de Contactos.`,true);return}}
       const grp=await groupFor($('f-label').value.trim());
@@ -405,12 +428,12 @@ function gSync(){
       }
       gMsg(ok===1?`${todo[0].name} quedó en Google Contactos.`:`${ok} contactos creados en Google Contactos.`,true);
     }catch(e){
-      const why=e.code===401?'La sesión de Google se venció. Toca «Conectar con Google» y luego «Enviar pendientes».':e.code===403?'Google no dio permiso. Revisa que tu correo esté en los usuarios de prueba del proyecto.':e.code===429?'Google pidió esperar un momento. Toca «Enviar pendientes» en un minuto.':'No se pudo enviar'+(e.m?': '+e.m:'.')+' Toca «Enviar pendientes» para reintentar.';
-      gMsg((ok?`Se enviaron ${ok}. `:'')+why);G.pulled=G.pulled||false;
-    }finally{G.busy=false;$('gSync').disabled=false;render();gUI()}
+      const why=e.code===401?'La sesión de Google se venció. Toca «Conectar con Google» y se envía lo pendiente.':e.code===403?'Google no dio permiso. Revisa que tu correo esté en los usuarios de prueba del proyecto.':e.code===429?'Google pidió esperar un momento. Toca «Enviar pendientes» en un minuto.':'No se pudo enviar'+(e.m?': '+e.m:'.')+' Toca «Enviar pendientes» para reintentar.';
+      gMsg((ok?`Se enviaron ${ok}. `:'')+why);G.again=false;
+    }finally{G.busy=false;$('gSync').disabled=false;render();gUI();if(G.again&&tokenOk())gSync()}
   })();
 }
-$('gConnect').onclick=()=>gLogin(()=>{if($('gAuto').checked||items.every(x=>x.g))gSync();else{G.busy=true;gPull().then(n=>{G.pulled=true;if(n)gMsg(`Se cargaron ${n} boletas que ya estaban en Google.`,true)}).catch(()=>{}).finally(()=>{G.busy=false;gUI()})}});
+$('gConnect').onclick=()=>gLogin(()=>{if($('gAuto').checked||(items.every(x=>x.g&&!x.dirty)&&!G.dels.length))gSync();else{G.busy=true;gPull().then(n=>{G.pulled=true;if(n)gMsg(`Se cargaron ${n} boletas que ya estaban en Google.`,true)}).catch(()=>{}).finally(()=>{G.busy=false;gUI()})}});
 $('gSync').onclick=gSync;
 $('gOut').onclick=()=>{try{google.accounts.oauth2.revoke(G.token,()=>{})}catch(e){}G.token=null;try{localStorage.removeItem('boletas-gtok');localStorage.removeItem('boletas-gwas')}catch(e){}gMsg('Desconectado de Google.',true);gUI()};
 if(CLIENT_ID&&!window.claude){
