@@ -135,7 +135,7 @@ let items=[],editId=null,lastDeleted=null,forceDup=false;
 try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){items=[]}
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}};
 /* registro de uso en Google Sheets: silencioso, nunca bloquea ni rompe nada */
-const LOG_URL='';
+const LOG_URL='https://script.google.com/macros/s/AKfycbxGI-sT8Ydcr-Jn_IGnsNBK8UOysjEL7kDt9weTBqLdgsymgU7yiYjvjs7nFUd2PMqO/exec';
 const DEVICE=/Android/i.test(navigator.userAgent)?'Android':/iPhone|iPad/i.test(navigator.userAgent)?'iPhone':'PC';
 function logEv(accion,resultado,detalle,boleta){
   if(!LOG_URL)return;
