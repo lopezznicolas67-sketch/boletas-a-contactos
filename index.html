@@ -50,6 +50,13 @@ ol{margin:0;padding-left:22px}ol li{display:list-item;background:none;border:0;p
 #undo{display:none}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 14px}
 a{color:inherit}
+#google{display:none}#google.show{display:block}
+#gState{font-weight:700;margin:0}
+#gState.on{color:var(--ok)}
+.chk{display:flex;gap:10px;align-items:center;font-weight:600;margin-top:12px}
+.chk input{width:24px;height:24px;flex:none}
+li .gtag{font-size:13px;font-weight:700}
+li .gtag.ok{color:var(--ok)}
 </style>
 </head>
 <body>
@@ -59,6 +66,19 @@ a{color:inherit}
 <span id="count">0 boletas guardadas</span>
 </div></header>
 <main>
+
+<section id="google">
+<h2>Google Contactos</h2>
+<p id="gState">No conectado.</p>
+<p class="tip" id="gTip">Conecta tu cuenta de Google una vez y cada boleta que guardes se crea sola en tus contactos.</p>
+<div class="row">
+<button class="main" type="button" id="gConnect">Conectar con Google</button>
+<button type="button" id="gSync" style="display:none">Enviar pendientes</button>
+<button type="button" id="gOut" style="display:none">Desconectar</button>
+</div>
+<label class="chk"><input type="checkbox" id="gAuto" checked> Enviar cada boleta a Google al guardarla</label>
+<p class="msg" id="gMsg" aria-live="polite"></p>
+</section>
 
 <section id="nueva">
 <h2>Nueva boleta</h2>
@@ -214,7 +234,7 @@ function render(){
   const q=$('f-search').value.trim().toLowerCase();
   const counts={};items.forEach(x=>counts[x.phone]=(counts[x.phone]||0)+1);
   const list=items.filter(x=>!q||(x.name+' '+x.phone+' '+x.addr).toLowerCase().includes(q)).slice().reverse();
-  $('items').innerHTML=list.length?list.map(x=>`<li class="${counts[x.phone]>1?'dup':''}" data-id="${esc(x.id)}"><div><b>${esc(x.name||'(sin nombre)')}</b><span>${esc(x.phone)}${counts[x.phone]>1?' · repetido':''}</span><span>${esc(x.addr)}</span></div><div class="acts"><button type="button" data-a="edit">Editar</button><button type="button" class="danger" data-a="del">Borrar</button></div></li>`).join(''):`<li class="empty" style="display:block;border:0;background:none;padding:0">${n?'Nada coincide con la búsqueda.':'Aún no hay boletas. La primera que guardes aparece aquí.'}</li>`;
+  $('items').innerHTML=list.length?list.map(x=>`<li class="${counts[x.phone]>1?'dup':''}" data-id="${esc(x.id)}"><div><b>${esc(x.name||'(sin nombre)')}</b><span>${esc(x.phone)}${counts[x.phone]>1?' · repetido':''}</span><span>${esc(x.addr)}</span>${G.on?`<span class="gtag ${x.g?'ok':''}">${x.g?'En Google Contactos':'Pendiente de enviar a Google'}</span>`:''}</div><div class="acts"><button type="button" data-a="edit">Editar</button><button type="button" class="danger" data-a="del">Borrar</button></div></li>`).join(''):`<li class="empty" style="display:block;border:0;background:none;padding:0">${n?'Nada coincide con la búsqueda.':'Aún no hay boletas. La primera que guardes aparece aquí.'}</li>`;
 }
 $('items').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -234,7 +254,9 @@ $('form').addEventListener('submit',e=>{
   if(dup&&!forceDup){forceDup=true;$('phoneMsg').textContent=`Ya está guardado para ${dup.name}. Toca «Guardar» otra vez si igual quieres guardarlo.`;$('phoneMsg').className='msg bad';return}
   if(editId){const x=items.find(i=>i.id===editId);if(x)Object.assign(x,{name,phone,addr})}
   else items.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,phone,addr,at:new Date().toISOString()});
-  store();render();$('saved').textContent=`Guardada: ${name}. Lista para la siguiente boleta.`;reset();$('mic').focus();
+  const wasSent=editId&&items.find(i=>i.id===editId)?.g;
+  store();render();$('saved').textContent=`Guardada: ${name}. Lista para la siguiente boleta.`+(wasSent?' (El cambio no se envía a Google: ese contacto ya estaba allá, corrígelo en Contactos.)':'');reset();$('mic').focus();
+  if(G.on&&$('gAuto').checked)gSync();
 });
 $('clear').onclick=reset;
 $('parse').onclick=fill;
@@ -307,6 +329,89 @@ $('copyCsv').onclick=async()=>{const msg=$('expMsg');try{await navigator.clipboa
 $('wipe').onclick=()=>{$('cN').textContent=items.length;$('confirm').style.display='block'};
 $('wipeNo').onclick=()=>$('confirm').style.display='none';
 $('wipeYes').onclick=()=>{items=[];store();render();$('confirm').style.display='none';$('expMsg').textContent='Lista borrada.';$('expMsg').className='msg good'};
+
+/* ---------- Google Contactos ---------- */
+const CLIENT_ID='';
+const SCOPE='https://www.googleapis.com/auth/contacts';
+const G={on:false,client:null,token:null,exp:0,groups:{},busy:false,after:null};
+try{const t=JSON.parse(localStorage.getItem('boletas-gtok')||'null');if(t&&t.exp>Date.now()+60000){G.token=t.token;G.exp=t.exp}}catch(e){}
+try{const a=localStorage.getItem('boletas-gauto');if(a!==null)$('gAuto').checked=a==='1'}catch(e){}
+$('gAuto').addEventListener('change',()=>{try{localStorage.setItem('boletas-gauto',$('gAuto').checked?'1':'0')}catch(e){}});
+const gMsg=(t,ok)=>{$('gMsg').textContent=t;$('gMsg').className='msg '+(ok?'good':'bad')};
+const tokenOk=()=>G.token&&G.exp>Date.now()+30000;
+function gUI(){
+  const n=items.filter(x=>!x.g).length,c=tokenOk();
+  $('gState').textContent=c?'Conectado a Google Contactos.':(G.token||localStorage.getItem('boletas-gwas')?'Sesión de Google vencida. Toca «Conectar con Google».':'No conectado.');
+  $('gState').className=c?'on':'';
+  $('gConnect').style.display=c?'none':'';
+  $('gOut').style.display=c?'':'none';
+  $('gSync').style.display=n?'':'none';$('gSync').textContent=`Enviar pendientes (${n})`;
+}
+function gLogin(then){
+  if(!G.client){gMsg('Cargando Google… intenta de nuevo en unos segundos.');return}
+  G.after=then||null;
+  let first=true;try{first=!localStorage.getItem('boletas-gwas')}catch(e){}
+  G.client.requestAccessToken({prompt:first?'consent':''});
+}
+function gToken(r){
+  if(r.error){gMsg('No se pudo conectar con Google ('+r.error+').');return}
+  if(!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE)){gMsg('Para crear los contactos hay que marcar el permiso de Contactos al conectar. Toca «Conectar con Google» otra vez.');return}
+  G.token=r.access_token;G.exp=Date.now()+(+r.expires_in||3600)*1000;
+  try{localStorage.setItem('boletas-gtok',JSON.stringify({token:G.token,exp:G.exp}));localStorage.setItem('boletas-gwas','1')}catch(e){}
+  gMsg('Conectado. Las boletas que guardes se crean en tus contactos.',true);gUI();render();
+  const f=G.after;G.after=null;if(f)f();
+}
+async function api(path,opt={}){
+  const r=await fetch('https://people.googleapis.com/v1/'+path,{...opt,headers:{Authorization:'Bearer '+G.token,'Content-Type':'application/json'}});
+  if(r.status===401){G.token=null;try{localStorage.removeItem('boletas-gtok')}catch(e){}gUI();throw{code:401}}
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:r.status,m}}
+  return r.json();
+}
+async function groupFor(label){
+  if(!label)return null;
+  if(G.groups[label])return G.groups[label];
+  const l=await api('contactGroups?pageSize=1000&groupFields=name');
+  const f=(l.contactGroups||[]).find(g=>(g.name||g.formattedName)===label);
+  const rn=f?f.resourceName:(await api('contactGroups',{method:'POST',body:JSON.stringify({contactGroup:{name:label}})})).resourceName;
+  return G.groups[label]=rn;
+}
+function person(x,grp){
+  const[f,l]=splitName(x.name),city=$('f-city').value.trim(),p={names:[{givenName:f,familyName:l}],phoneNumbers:[{value:fmtPhone(x.phone),type:'mobile'}]};
+  if(x.addr)p.addresses=[{streetAddress:x.addr,city:city||undefined,country:'Colombia',type:'home'}];
+  if(grp)p.memberships=[{contactGroupMembership:{contactGroupResourceName:grp}}];
+  return p;
+}
+function gSync(){
+  if(!tokenOk()){gLogin(gSync);return}
+  if(G.busy)return;
+  (async()=>{
+    const todo=items.filter(x=>!x.g);if(!todo.length){gUI();return}
+    G.busy=true;$('gSync').disabled=true;let ok=0;
+    try{
+      const grp=await groupFor($('f-label').value.trim());
+      for(const x of todo){
+        gMsg(`Enviando a Google… ${ok+1} de ${todo.length}`,true);
+        const r=await api('people:createContact?personFields=names',{method:'POST',body:JSON.stringify(person(x,grp))});
+        x.g=r.resourceName;ok++;store();
+      }
+      gMsg(ok===1?`${todo[0].name} quedó en Google Contactos.`:`${ok} contactos creados en Google Contactos.`,true);
+    }catch(e){
+      const why=e.code===401?'La sesión de Google se venció. Toca «Conectar con Google» y luego «Enviar pendientes».':e.code===403?'Google no dio permiso. Revisa que tu correo esté en los usuarios de prueba del proyecto.':e.code===429?'Google pidió esperar un momento. Toca «Enviar pendientes» en un minuto.':'No se pudo enviar'+(e.m?': '+e.m:'.')+' Toca «Enviar pendientes» para reintentar.';
+      gMsg((ok?`Se enviaron ${ok}. `:'')+why);
+    }finally{G.busy=false;$('gSync').disabled=false;render();gUI()}
+  })();
+}
+$('gConnect').onclick=()=>gLogin(()=>{if(items.some(x=>!x.g)&&$('gAuto').checked)gSync()});
+$('gSync').onclick=gSync;
+$('gOut').onclick=()=>{try{google.accounts.oauth2.revoke(G.token,()=>{})}catch(e){}G.token=null;try{localStorage.removeItem('boletas-gtok');localStorage.removeItem('boletas-gwas')}catch(e){}gMsg('Desconectado de Google.',true);gUI()};
+if(CLIENT_ID&&!window.claude){
+  G.on=true;$('google').classList.add('show');gUI();
+  const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;
+  sc.onload=()=>{G.client=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:gToken,error_callback:e=>gMsg(e.type==='popup_closed'?'Se cerró la ventana de Google sin conectar.':'No se abrió la ventana de Google. Permite ventanas emergentes e intenta de nuevo.')})};
+  sc.onerror=()=>gMsg('No se pudo cargar Google. Revisa el internet.');
+  document.head.appendChild(sc);
+}
+const _render=render;render=function(){_render();if(G.on)gUI()};
 
 render();
 window._parse=parse;
