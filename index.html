@@ -378,21 +378,23 @@ async function groupFor(label){
 function person(x,grp){
   const[f,l]=splitName(x.name),city=$('f-city').value.trim(),p={names:[{givenName:f,familyName:l}],phoneNumbers:[{value:fmtPhone(x.phone),type:'mobile'}]};
   if(x.addr)p.addresses=[{streetAddress:x.addr,city:city||undefined,country:'Colombia',type:'home'}];
-  if(grp)p.memberships=[{contactGroupMembership:{contactGroupResourceName:grp}}];
+  p.memberships=[{contactGroupMembership:{contactGroupResourceName:'contactGroups/myContacts'}}];
+  if(grp)p.memberships.push({contactGroupMembership:{contactGroupResourceName:grp}});
   return p;
 }
 function gSync(){
   if(!tokenOk()){gLogin(gSync);return}
   if(G.busy)return;
   (async()=>{
-    const todo=items.filter(x=>!x.g);if(!todo.length){gUI();return}
+    const todo=items.filter(x=>!x.g),fix=items.filter(x=>x.g&&!x.my);if(!todo.length&&!fix.length){gUI();return}
     G.busy=true;$('gSync').disabled=true;let ok=0;
     try{
+      if(fix.length){await api('contactGroups/myContacts/members:modify',{method:'POST',body:JSON.stringify({resourceNamesToAdd:fix.map(x=>x.g)})});fix.forEach(x=>x.my=true);store();if(!todo.length){gMsg(`Listo: ${fix.length} contactos ahora aparecen en tu lista de Contactos.`,true);return}}
       const grp=await groupFor($('f-label').value.trim());
       for(const x of todo){
         gMsg(`Enviando a Google… ${ok+1} de ${todo.length}`,true);
         const r=await api('people:createContact?personFields=names',{method:'POST',body:JSON.stringify(person(x,grp))});
-        x.g=r.resourceName;ok++;store();
+        x.g=r.resourceName;x.my=true;ok++;store();
       }
       gMsg(ok===1?`${todo[0].name} quedó en Google Contactos.`:`${ok} contactos creados en Google Contactos.`,true);
     }catch(e){
@@ -401,13 +403,13 @@ function gSync(){
     }finally{G.busy=false;$('gSync').disabled=false;render();gUI()}
   })();
 }
-$('gConnect').onclick=()=>gLogin(()=>{if(items.some(x=>!x.g)&&$('gAuto').checked)gSync()});
+$('gConnect').onclick=()=>gLogin(()=>{if(items.some(x=>x.g&&!x.my)||(items.some(x=>!x.g)&&$('gAuto').checked))gSync()});
 $('gSync').onclick=gSync;
 $('gOut').onclick=()=>{try{google.accounts.oauth2.revoke(G.token,()=>{})}catch(e){}G.token=null;try{localStorage.removeItem('boletas-gtok');localStorage.removeItem('boletas-gwas')}catch(e){}gMsg('Desconectado de Google.',true);gUI()};
 if(CLIENT_ID&&!window.claude){
   G.on=true;$('google').classList.add('show');gUI();
   const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;
-  sc.onload=()=>{G.client=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:gToken,error_callback:e=>gMsg(e.type==='popup_closed'?'Se cerró la ventana de Google sin conectar.':'No se abrió la ventana de Google. Permite ventanas emergentes e intenta de nuevo.')})};
+  sc.onload=()=>{G.client=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:gToken,error_callback:e=>gMsg(e.type==='popup_closed'?'Se cerró la ventana de Google sin conectar.':'No se abrió la ventana de Google. Permite ventanas emergentes e intenta de nuevo.')});if(tokenOk()&&items.some(x=>x.g&&!x.my))gSync()};
   sc.onerror=()=>gMsg('No se pudo cargar Google. Revisa el internet.');
   document.head.appendChild(sc);
 }
