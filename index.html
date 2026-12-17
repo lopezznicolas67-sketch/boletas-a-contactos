@@ -447,7 +447,7 @@ function gSync(){
     }catch(e){
       const why=e.code===401?'La sesión de Google se venció. Toca «Conectar con Google» y se envía lo pendiente.':e.code===403?'Google no dio permiso. Revisa que tu correo esté en los usuarios de prueba del proyecto.':e.code===429?'Google pidió esperar un momento. Toca «Enviar pendientes» en un minuto.':'No se pudo enviar'+(e.m?': '+e.m:'.')+' Toca «Enviar pendientes» para reintentar.';
       gMsg((ok?`Se enviaron ${ok}. `:'')+why);G.again=false;
-      logEv(stage,'error',(e&&e.code?e.code+' ':'')+((e&&(e.m||e.message))||'sin internet o error desconocido'),cur);
+      logEv(stage,e&&e.code===401?'aviso':'error',(e&&e.code===401?'sesión de Google vencida (normal cada hora) · ':'')+(e&&e.code?e.code+' ':'')+((e&&(e.m||e.message))||'sin internet o error desconocido'),cur);
     }finally{G.busy=false;$('gSync').disabled=false;render();gUI();if(G.again&&tokenOk())gSync()}
   })();
 }
@@ -457,7 +457,7 @@ $('gOut').onclick=()=>{try{google.accounts.oauth2.revoke(G.token,()=>{})}catch(e
 if(CLIENT_ID&&!window.claude){
   G.on=true;$('google').classList.add('show');gUI();
   const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;
-  sc.onload=()=>{G.client=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:gToken,error_callback:e=>{logEv('conectar','error',e.type);gMsg(e.type==='popup_closed'?'Se cerró la ventana de Google sin conectar.':'No se abrió la ventana de Google. Permite ventanas emergentes e intenta de nuevo.')}});if(tokenOk())gSync()};
+  sc.onload=()=>{G.client=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:gToken,error_callback:e=>{logEv('conectar',e.type==='popup_closed'?'aviso':'error',e.type==='popup_closed'?'cerró la ventana de Google':e.type);gMsg(e.type==='popup_closed'?'Se cerró la ventana de Google sin conectar.':'No se abrió la ventana de Google. Permite ventanas emergentes e intenta de nuevo.')}});if(tokenOk())gSync()};
   sc.onerror=()=>{gMsg('No se pudo cargar Google. Revisa el internet.');logEv('cargar Google','error','no cargó el script de Google')};
   document.head.appendChild(sc);
 }
