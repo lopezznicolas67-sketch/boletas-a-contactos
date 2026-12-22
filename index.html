@@ -66,8 +66,24 @@ nav button[aria-pressed=true]{background:#fff;color:#1739c9;border-color:#fff}
 #mapa.eligiendo{cursor:crosshair}
 /* al ubicar a alguien, tocar encima de otro punto también cuenta como tocar el mapa */
 #mapa.eligiendo .leaflet-overlay-pane *,#mapa.eligiendo .zn{pointer-events:none!important}
+#mPunto{margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+#mPunto p{margin:0 0 8px;font-weight:600;min-height:1.55em}
+@media(max-width:520px){#mPunto p{min-height:3.1em}}
+#mCuenta{margin-top:12px}
+#mPunto .rd{display:flex;gap:8px;margin:0}#mPunto .rd button{flex:1;max-width:120px;min-height:44px;padding:6px}
+#mPunto .rd button[aria-pressed=true]{background:var(--blue);color:#fff}
+#mSitios{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+#mSitios button{display:flex;gap:12px;align-items:center;text-align:left;font-weight:400;border-color:var(--line);padding:10px 12px}
+#mSitios button[aria-pressed=true]{border-color:var(--sit)}
+#mSitios b{display:block;font-size:20px;line-height:1.2}#mSitios small{display:block;color:var(--mute);font-size:14px}
+#mSitios i,.st i{flex:none;width:34px;height:34px;border-radius:50%;background:var(--sit);color:#fff;font:800 17px/34px Archivo,system-ui,sans-serif;text-align:center;display:block}
+.st i{border:3px solid #fff;width:auto;height:40px;border-radius:20px;white-space:nowrap;box-shadow:0 1px 5px #0006}
+.sA{--sit:#0b3f8a}.sB{--sit:#a34700}
+#mGana{margin:10px 0;font-weight:700}#mGana:empty{margin:0 0 10px}
+#mOtros{accent-color:#0f6b5c}
+#mOtrosMsg{margin-top:4px}
 #mapa .leaflet-control-attribution{font-size:11px;line-height:1.4}
-.seg{display:flex;gap:8px;margin:0 0 12px}.seg button{flex:1;max-width:200px}
+.seg{display:flex;gap:8px;margin:0 0 12px}.seg button{flex:1 1 auto;max-width:200px;padding:10px 8px;white-space:nowrap}
 #panelMapa{--blue:#0f6b5c;--card:#f5f6f4;--line:#d5dad6;--mute:#4b5652}
 #panelMapa section{background:var(--card)}
 .seg button[aria-pressed=true]{background:var(--blue);color:#fff}
@@ -84,7 +100,7 @@ nav button[aria-pressed=true]{background:#fff;color:#1739c9;border-color:#fff}
 #mElige button:disabled{opacity:.45;cursor:default}
 #mLey{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 0;font-size:15px;color:var(--mute)}
 #mLey i{display:inline-block;width:15px;height:15px;border-radius:50%;background:#0f6b5c;border:3px solid #0f6b5c;vertical-align:-2px;margin-right:6px}
-#mLey i.ap{background:#fff}#mLey i.bu{background:#e0263a;border-color:#e0263a}
+#mLey i.ap{background:#fff}#mLey i.ot{background:#7443b8;border-color:#7443b8}#mLey i.bu{background:#e0263a;border-color:#e0263a}
 #panelMapa h2:not(:first-child){margin-top:0}
 #mZonas li{display:block;padding:0}
 #mZonas li.empty{border:0;background:none}
@@ -96,10 +112,13 @@ nav button[aria-pressed=true]{background:#fff;color:#1739c9;border-color:#fff}
 .leaflet-popup-content{font:16px/1.4 Archivo,system-ui,sans-serif;margin:14px 16px}
 .gl.este b{color:#b3142a}.gl+.gl{border-top:1px solid #d5dad6;margin-top:10px;padding-top:10px}
 .gl b,.gl span,.gl small,.gl a{display:block}.gl a{font-size:17px;padding:4px 0}.gl small{color:#4a5275;font-size:14px}
-.gl button{min-height:44px;padding:6px 12px;font-size:15px;margin-top:8px}
+.gl button,.gl .wa{min-height:44px;padding:6px 12px;font-size:15px;margin:8px 0 0}
+.gl .fila{display:flex;flex-wrap:wrap;gap:0 8px}
+.gl .wa{display:flex;align-items:center;gap:7px;border-radius:10px;background:#157347;color:#fff;font-weight:700;text-decoration:none}
+.gl .ot{color:#5b2f9b;font-weight:700}
 .gl-n{margin:0 30px 8px 0!important;font-weight:800}
 .leaflet-tooltip.nm{background:none;border:0;box-shadow:none;color:#fff;font:800 13px/1 Archivo,system-ui,sans-serif;padding:0}
-.leaflet-tooltip.nm.ap{color:#0f6b5c}.leaflet-tooltip.nm::before{display:none}
+.leaflet-tooltip.nm.ap{color:#0f6b5c}.leaflet-tooltip.nm.ap.ot{color:#7443b8}.leaflet-tooltip.nm::before{display:none}
 </style>
 </head>
 <body>
@@ -175,12 +194,18 @@ nav button[aria-pressed=true]{background:#fff;color:#1739c9;border-color:#fff}
 <section id="mapaCaja">
 <h2>Clientes en El Cerrito</h2>
 <div id="mBusca"><input id="mBuscar" type="search" autocomplete="off" placeholder="Nombre, celular o dirección" aria-label="Buscar cliente en el mapa"><ul id="mHallados" aria-live="polite"></ul></div>
-<div class="seg" role="group" aria-label="Qué ver"><button type="button" data-modo="puntos" aria-pressed="true">Puntos</button><button type="button" data-modo="zonas" aria-pressed="false">Zonas</button></div>
+<div class="seg" role="group" aria-label="Qué ver"><button type="button" data-modo="puntos" aria-pressed="true">Puntos</button><button type="button" data-modo="zonas" aria-pressed="false">Zonas</button><button type="button" data-modo="punto" aria-pressed="false">Punto de venta</button></div>
+<div id="mPunto" hidden><p id="mPuntoT" aria-live="polite"></p>
+<div class="rd" role="group" aria-label="Distancia"><button type="button" data-radio="200" aria-pressed="false">200 m</button><button type="button" data-radio="300" aria-pressed="true">300 m</button><button type="button" data-radio="500" aria-pressed="false">500 m</button></div>
+</div>
 <div id="mElige"><p id="mEligeT" aria-live="polite"></p><button type="button" class="main" id="mSi" disabled>Guardar sitio</button><button type="button" id="mNo">Cancelar</button></div>
 <div id="mapa" aria-label="Mapa de clientes"></div>
-<div id="mLey"><span><i></i>Casa encontrada</span><span><i class="ap"></i>Aproximado a la cuadra</span><span id="mLeyB" hidden><i class="bu"></i>Cliente buscado</span></div>
+<div id="mCuenta" hidden><div id="mSitios"></div><p id="mGana" aria-live="polite"></p><button type="button" id="mLimpia" hidden>Quitar los sitios</button></div>
+<div id="mLey"><span><i></i>Casa encontrada</span><span><i class="ap"></i>Aproximado a la cuadra</span><span id="mLeyO" hidden><i class="ot"></i>Otro contacto</span><span id="mLeyB" hidden><i class="bu"></i>Cliente buscado</span></div>
 <p class="tip" id="mRes" aria-live="polite">Cargando el mapa…</p>
 <p class="msg good" id="mAviso" aria-live="polite"></p>
+<div id="mOtrosCaja" hidden><label class="chk"><input type="checkbox" id="mOtros"> Incluir otros contactos</label>
+<p class="tip" id="mOtrosMsg" aria-live="polite">Muestra también los contactos de Google con dirección que no son de la página. Son solo para ver y se cuentan aparte.</p></div>
 </section>
 <section>
 <h2>Zonas con más clientes</h2>
@@ -525,9 +550,10 @@ function gSync(){
     }finally{G.busy=false;$('gSync').disabled=false;render();gUI();if(G.again&&tokenOk())gSync()}
   })();
 }
-$('gConnect').onclick=()=>gLogin(()=>{if($('gAuto').checked||(items.every(x=>x.g&&!x.dirty)&&!G.dels.length))gSync();else{G.busy=true;gPull().then(n=>{G.pulled=true;if(n)gMsg(`Se cargaron ${n} boletas que ya estaban en Google.`,true)}).catch(()=>{}).finally(()=>{G.busy=false;gUI()})}});
+const trasConectar=()=>{if($('gAuto').checked||(items.every(x=>x.g&&!x.dirty)&&!G.dels.length))gSync();else{G.busy=true;gPull().then(n=>{G.pulled=true;if(n)gMsg(`Se cargaron ${n} boletas que ya estaban en Google.`,true)}).catch(()=>{}).finally(()=>{G.busy=false;gUI()})}};
+$('gConnect').onclick=()=>gLogin(trasConectar);
 $('gSync').onclick=gSync;
-$('gOut').onclick=()=>{try{google.accounts.oauth2.revoke(G.token,()=>{})}catch(e){}G.token=null;try{localStorage.removeItem('boletas-gtok');localStorage.removeItem('boletas-gwas')}catch(e){}gMsg('Desconectado de Google.',true);gUI()};
+$('gOut').onclick=()=>{try{google.accounts.oauth2.revoke(G.token,()=>{})}catch(e){}G.token=null;otros=null;if(window.Mapa)window.Mapa.olvidarOtros();try{localStorage.removeItem('boletas-gtok');localStorage.removeItem('boletas-gwas')}catch(e){}gMsg('Desconectado de Google.',true);gUI()};
 if(CLIENT_ID&&!window.claude){
   G.on=true;$('google').classList.add('show');gUI();
   const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;
@@ -538,10 +564,48 @@ if(CLIENT_ID&&!window.claude){
 const _render=render;render=function(){_render();if(G.on)gUI();if(window.Mapa)window.Mapa.refrescar()};
 
 /* ---------- pestaña Mapa ---------- */
-const mapCtx={items:()=>items,guardarPos(id,pos){
-  const x=items.find(i=>i.id===id);if(!x)return;
+/* contactos de la agenda que no son boletas: solo para ver en el mapa, no se guardan ni entran a la lista */
+const sinTilde=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const OTRAS=/\b(bogota|medellin|cali|palmira|buga|tulua|ginebra|guacari|jamundi|yumbo|cartago|popayan|pereira|armenia|manizales|ibague|barranquilla|cartagena|bucaramanga|pasto|neiva|cucuta|buenaventura|zarzal|roldanillo|sevilla|pradera|florida valle|rozo|vijes|yotoco|restrepo|dagua|usa|ee ?uu|espana|madrid|miami|chile|ecuador)\b/;
+function delPueblo(ad){
+  const ciudad=sinTilde(ad.city).trim();if(ciudad)return ciudad.includes('cerrito');
+  if(ad.countryCode&&ad.countryCode!=='CO')return false;
+  if(ad.country&&!/colombia/.test(sinTilde(ad.country)))return false;
+  const t=sinTilde((ad.streetAddress||'')+' '+(ad.formattedValue||''));return t.includes('cerrito')||!OTRAS.test(t);
+}
+async function traerOtros(){
+  const grp=await groupFor($('f-label').value.trim(),false),l=[];let pag='',fuera=0;
+  do{
+    const r=await api('people/me/connections?pageSize=1000&personFields=names,phoneNumbers,addresses,memberships,userDefined'+(pag?'&pageToken='+encodeURIComponent(pag):''));
+    for(const pe of r.connections||[]){
+      const ads=(pe.addresses||[]).filter(a=>a.streetAddress||a.formattedValue);
+      if(!ads.length||(grp&&(pe.memberships||[]).some(q=>q.contactGroupMembership?.contactGroupResourceName===grp)))continue;
+      const ad=ads.find(delPueblo);if(!ad){fuera++;continue}
+      const tel=pe.phoneNumbers?.[0]?.value||'',pos=leerPos(pe);
+      l.push({id:'o-'+pe.resourceName,g:pe.resourceName,otro:true,name:pe.names?.[0]?.displayName||'',phone:normPhone(tel),tel,addr:ad.streetAddress||String(ad.formattedValue).replace(/\n/g,', '),...(pos?{pos}:{})});
+    }
+    pag=r.nextPageToken||'';
+  }while(pag);
+  return{l,fuera};
+}
+let otros=null;
+const mapCtx={items:()=>items,
+/* si alguno ya es boleta (mismo contacto o mismo celular) no se cuenta dos veces */
+otros(){if(!otros)return null;const g=new Set(items.map(x=>x.g).filter(Boolean)),t=new Set(items.map(x=>x.phone).filter(Boolean)),d=new Set(G.dels);return{fuera:otros.fuera,l:otros.l.filter(o=>!g.has(o.g)&&!d.has(o.g)&&!(o.phone&&t.has(o.phone)))}},
+puedeOtros:()=>G.on,
+cargarOtros(listo,falla){
+  const ir=()=>traerOtros().then(o=>{otros=o;listo()}).catch(e=>{
+    if(!e||e.code!==401)logEv('otros contactos','error',(e&&e.code?e.code+' ':'')+((e&&(e.m||e.message))||'sin internet o error desconocido'));
+    falla(e&&e.code===401?'La sesión de Google se venció. Marca la casilla otra vez para conectar.':'No se pudieron traer los otros contactos. Revisa el internet e intenta de nuevo.')});
+  if(tokenOk())ir();
+  else if(!G.client)falla('Google todavía está cargando. Intenta de nuevo en unos segundos.');
+  else{falla('Conecta tu cuenta en la ventana de Google para verlos.');gLogin(()=>{trasConectar();ir()})}
+},
+guardarPos(id,pos){
+  const x=items.find(i=>i.id===id);if(!x)return false;
   x.pos=pos;x.posD=true;if(x.g)x.dirty=true;store();render();
   if(G.on&&tokenOk()&&$('gAuto').checked)gSync();
+  return true;
 }};
 function verTab(m){
   $('panelBoletas').hidden=m;$('panelMapa').hidden=!m;$('tBoletas').setAttribute('aria-pressed',!m);$('tMapa').setAttribute('aria-pressed',m);
