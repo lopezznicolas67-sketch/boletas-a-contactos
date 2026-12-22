@@ -68,13 +68,23 @@ nav button[aria-pressed=true]{background:#fff;color:#1739c9;border-color:#fff}
 #mapa.eligiendo .leaflet-overlay-pane *,#mapa.eligiendo .zn{pointer-events:none!important}
 #mapa .leaflet-control-attribution{font-size:11px;line-height:1.4}
 .seg{display:flex;gap:8px;margin:0 0 12px}.seg button{flex:1;max-width:200px}
+#panelMapa{--blue:#0f6b5c;--card:#f5f6f4;--line:#d5dad6;--mute:#4b5652}
+#panelMapa section{background:var(--card)}
 .seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+#mBusca{position:relative;margin:0 0 12px}
+#mHallados{margin:6px 0 0;gap:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
+#mHallados:empty{display:none}
+#mHallados li{display:block;padding:0;border:0;border-radius:0}
+#mHallados li+li{border-top:1px solid var(--line)}
+#mHallados li.empty{padding:12px;margin:0}
+#mHallados button{width:100%;text-align:left;border:0;border-radius:0;font-weight:400;padding:10px 12px}
+#mHallados button:hover{background:var(--card)}
 #mElige{display:none;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px;padding:12px;border:2px solid var(--red);border-radius:10px;background:var(--bg);font-weight:600}
 #mElige p{margin:0;flex:1 1 240px}
 #mElige button:disabled{opacity:.45;cursor:default}
 #mLey{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 0;font-size:15px;color:var(--mute)}
-#mLey i{display:inline-block;width:15px;height:15px;border-radius:50%;background:#1739c9;border:3px solid #1739c9;vertical-align:-2px;margin-right:6px}
-#mLey i.ap{background:#fff}
+#mLey i{display:inline-block;width:15px;height:15px;border-radius:50%;background:#0f6b5c;border:3px solid #0f6b5c;vertical-align:-2px;margin-right:6px}
+#mLey i.ap{background:#fff}#mLey i.bu{background:#e0263a;border-color:#e0263a}
 #panelMapa h2:not(:first-child){margin-top:0}
 #mZonas li{display:block;padding:0}
 #mZonas li.empty{border:0;background:none}
@@ -84,12 +94,12 @@ nav button[aria-pressed=true]{background:#fff;color:#1739c9;border-color:#fff}
 #mFalta li .pq{color:var(--warn);font-weight:600}
 .leaflet-container a.leaflet-popup-close-button{width:36px;height:36px;font-size:22px;line-height:34px}
 .leaflet-popup-content{font:16px/1.4 Archivo,system-ui,sans-serif;margin:14px 16px}
-.gl+.gl{border-top:1px solid #cfd6f3;margin-top:10px;padding-top:10px}
+.gl.este b{color:#b3142a}.gl+.gl{border-top:1px solid #d5dad6;margin-top:10px;padding-top:10px}
 .gl b,.gl span,.gl small,.gl a{display:block}.gl a{font-size:17px;padding:4px 0}.gl small{color:#4a5275;font-size:14px}
 .gl button{min-height:44px;padding:6px 12px;font-size:15px;margin-top:8px}
 .gl-n{margin:0 30px 8px 0!important;font-weight:800}
 .leaflet-tooltip.nm{background:none;border:0;box-shadow:none;color:#fff;font:800 13px/1 Archivo,system-ui,sans-serif;padding:0}
-.leaflet-tooltip.nm.ap{color:#1739c9}.leaflet-tooltip.nm::before{display:none}
+.leaflet-tooltip.nm.ap{color:#0f6b5c}.leaflet-tooltip.nm::before{display:none}
 </style>
 </head>
 <body>
@@ -164,10 +174,11 @@ nav button[aria-pressed=true]{background:#fff;color:#1739c9;border-color:#fff}
 <main id="panelMapa" hidden>
 <section id="mapaCaja">
 <h2>Clientes en El Cerrito</h2>
+<div id="mBusca"><input id="mBuscar" type="search" autocomplete="off" placeholder="Nombre, celular o dirección" aria-label="Buscar cliente en el mapa"><ul id="mHallados" aria-live="polite"></ul></div>
 <div class="seg" role="group" aria-label="Qué ver"><button type="button" data-modo="puntos" aria-pressed="true">Puntos</button><button type="button" data-modo="zonas" aria-pressed="false">Zonas</button></div>
 <div id="mElige"><p id="mEligeT" aria-live="polite"></p><button type="button" class="main" id="mSi" disabled>Guardar sitio</button><button type="button" id="mNo">Cancelar</button></div>
 <div id="mapa" aria-label="Mapa de clientes"></div>
-<div id="mLey"><span><i></i>Casa encontrada</span><span><i class="ap"></i>Aproximado a la cuadra</span></div>
+<div id="mLey"><span><i></i>Casa encontrada</span><span><i class="ap"></i>Aproximado a la cuadra</span><span id="mLeyB" hidden><i class="bu"></i>Cliente buscado</span></div>
 <p class="tip" id="mRes" aria-live="polite">Cargando el mapa…</p>
 <p class="msg good" id="mAviso" aria-live="polite"></p>
 </section>

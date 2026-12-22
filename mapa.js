@@ -145,9 +145,26 @@ function capaCalor(L,puntos){
   g.putImageData(im,0,0);return L.imageOverlay(c.toDataURL(),B,{interactive:false,className:'calor'});
 }
 
+/* ---------- buscador ---------- */
+const LARGO={C:'calle',K:'carrera',D:'diagonal',T:'transversal'};
+const llano=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').replace(/(^| )(calle|cll|cl|carrera|crra|cra|cr|kra|kr|diagonal|diag|dg|transversal|transv|tv)(?= ?\d| |$)/g,(m,a,v)=>a+LARGO[VIA[v]]+' ').replace(/(\d)([a-z])/g,'$1 $2').replace(/\s+/g,' ').trim();
+function buscar(items,texto){
+  const q=llano(texto).replace(/(^| )(numero|nro|no|guion)(?= \d)/g,'').trim();if(!q)return[];
+  const pal=q.split(' '),num=/^[\d\s+().-]+$/.test(texto.trim())?texto.replace(/\D/g,'').replace(/^57(?=3\d{9}$)/,''):'';
+  /* los números deben coincidir completos, menos el último, que se puede estar escribiendo */
+  const cabe=(ws,p,ult)=>ws.some(w=>/^\d/.test(p)&&!ult?w===p:w.startsWith(p));
+  const r=[];
+  for(const x of items){
+    if(num.length>=3&&String(x.phone).includes(num)){r.push([0,x]);continue}
+    const n=llano(x.name),ws=(n+' '+llano(x.addr)).split(' ');
+    if(pal.every((p,i)=>cabe(ws,p,i===pal.length-1)))r.push([n.startsWith(q)?0:(' '+n).includes(' '+q)?1:2,x]);
+  }
+  return r.sort((a,b)=>a[0]-b[0]||String(a[1].name).localeCompare(b[1].name)).map(a=>a[1]);
+}
+
 /* ---------- pestaña ---------- */
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let L,ctx,datos,mapa,ubicar,capa,modo='puntos',eligiendo=null,encuadrado=false,todos=false;
+let L,ctx,datos,mapa,ubicar,capa,modo='puntos',eligiendo=null,encuadrado=false,todos=false,buscado=null,puntoB=null;
 
 function calcular(){
   const listos=[],faltan=[];
@@ -159,12 +176,12 @@ function calcular(){
 }
 const pie=p=>p.mano?'Ubicado a mano':p.exacta?'Casa encontrada':p.duda?'Aproximado: revisa si la dirección lleva «sur» o «este»':'Aproximado a la cuadra';
 function globo(grupo){
-  return(grupo.length>1?`<p class="gl-n">${grupo.length} clientes aquí</p>`:'')+grupo.map(p=>`<div class="gl"><b>${esc(p.x.name||'(sin nombre)')}</b><a href="tel:+57${esc(p.x.phone)}">${esc(p.x.phone)}</a><span>${esc(p.x.addr||'Sin dirección')}</span><small>${pie(p)}</small><button type="button" data-mover="${esc(p.x.id)}">Corregir sitio</button></div>`).join('');
+  return(grupo.length>1?`<p class="gl-n">${grupo.length} clientes aquí</p>`:'')+grupo.map(p=>`<div class="gl${p.x.id===buscado?' este':''}"><b>${esc(p.x.name||'(sin nombre)')}</b><a href="tel:+57${esc(p.x.phone)}">${esc(p.x.phone)}</a><span>${esc(p.x.addr||'Sin dirección')}</span><small>${pie(p)}</small><button type="button" data-mover="${esc(p.x.id)}">Corregir sitio</button></div>`).join('');
 }
 function pintar(){
   if(!mapa)return;
   const{listos,faltan}=calcular(),zs=zonas(listos);
-  capa.clearLayers();
+  capa.clearLayers();puntoB=null;
   if(modo==='zonas'){
     if(listos.length)capa.addLayer(capaCalor(L,listos));
     zs.forEach((z,i)=>{
@@ -174,12 +191,15 @@ function pintar(){
   }else{
     const g=new Map();for(const p of listos){const k=p.pos.map(v=>v.toFixed(5)).join();g.has(k)?g.get(k).push(p):g.set(k,[p])}
     for(const v of g.values()){
-      const n=v.length,firme=v.some(p=>p.exacta||p.mano);
-      const m=L.circleMarker(v[0].pos,{radius:n>1?11:8,color:firme?'#fff':'#1739c9',weight:firme?2:3,fillColor:firme?'#1739c9':'#fff',fillOpacity:1}).bindPopup(()=>globo(v),{maxHeight:260,minWidth:200});
+      const es=v.some(p=>p.x.id===buscado);if(es)v.sort((a,b)=>(b.x.id===buscado)-(a.x.id===buscado));
+      const n=v.length,firme=es||v.some(p=>p.exacta||p.mano);
+      const m=L.circleMarker(v[0].pos,{radius:es?14:n>1?11:8,color:firme?'#fff':'#0f6b5c',weight:es?4:firme?2:3,fillColor:es?'#e0263a':firme?'#0f6b5c':'#fff',opacity:buscado&&!es?.55:1,fillOpacity:buscado&&!es?.45:1}).bindPopup(()=>globo(v),{maxHeight:260,minWidth:200});
       if(n>1)m.bindTooltip(String(n),{permanent:true,direction:'center',className:'nm'+(firme?'':' ap')});
-      m.addTo(capa);
+      m.addTo(capa);if(es)puntoB=m;
     }
   }
+  if(puntoB)puntoB.bringToFront();
+  $('mLeyB').hidden=!puntoB;
   const total=listos.length+faltan.length;
   $('mRes').textContent=total?`${listos.length} de ${total} clientes en el mapa.`:'Aún no hay clientes. Los que guardes en Boletas aparecen aquí.';
   $('mLey').style.display=modo==='puntos'&&listos.length?'':'none';
@@ -188,9 +208,22 @@ function pintar(){
   $('mFalta').innerHTML=faltan.length?(todos?faltan:faltan.slice(0,30)).map(f=>`<li><div><b>${esc(f.x.name||'(sin nombre)')}</b><span>${esc(f.x.addr||'Sin dirección')}</span><span class="pq">${esc(f.porque)}</span></div><button type="button" data-mover="${esc(f.x.id)}">Ubicar</button></li>`).join('')+(!todos&&faltan.length>30?`<li><button type="button" data-todos>Ver los ${faltan.length}</button></li>`:''):'<li class="empty">Todos los clientes están en el mapa.</li>';
   if(!encuadrado&&listos.length){encuadrado=true;mapa.fitBounds(L.latLngBounds(listos.map(p=>p.pos)).pad(.08),{maxZoom:17,animate:false})}
 }
+function verModo(v){modo=v;for(const o of document.querySelectorAll('[data-modo]'))o.setAttribute('aria-pressed',o.dataset.modo===v)}
+function hallados(){
+  const t=$('mBuscar').value;if(buscado){buscado=null;mapa.closePopup();pintar()}
+  if(!t.trim()){$('mHallados').innerHTML='';return}
+  const r=buscar(ctx.items(),t);
+  $('mHallados').innerHTML=r.length?r.slice(0,6).map(x=>`<li><button type="button" data-ver="${esc(x.id)}"><b>${esc(x.name||'(sin nombre)')}</b><span>${esc(x.phone)} · ${esc(x.addr||'Sin dirección')}</span></button></li>`).join('')+(r.length>6?`<li class="empty">Hay ${r.length-6} más. Escribe algo más para encontrarlo.</li>`:''):'<li class="empty">Ningún cliente coincide.</li>';
+}
+function ver(id){
+  const x=ctx.items().find(i=>i.id===id);if(!x)return;
+  soltar();mapa.closePopup();$('mAviso').textContent='';$('mBuscar').value=x.name||x.phone;$('mBuscar').blur();buscado=id;verModo('puntos');pintar();
+  if(puntoB){$('mHallados').innerHTML='';mapa.setView(puntoB.getLatLng(),17,{animate:false});puntoB.openPopup()}
+  else{buscado=null;pintar();$('mHallados').innerHTML=`<li class="empty"><b>${esc(x.name||'Este cliente')}</b><span>Todavía no está en el mapa: ${esc((ubicar(x.addr).error||'').toLowerCase())}.</span></li><li><button type="button" data-mover="${esc(x.id)}"><b>Ubicar en el mapa</b></button></li>`}
+}
 function elegir(id){
   const x=ctx.items().find(i=>i.id===id);if(!x)return;
-  soltar();mapa.closePopup();
+  soltar();mapa.closePopup();$('mHallados').innerHTML='';
   const r=Array.isArray(x.pos)?{pos:x.pos}:ubicar(x.addr);
   eligiendo={x,pin:null};
   $('mElige').style.display='flex';$('mEligeT').textContent=`Toca en el mapa dónde queda ${x.name||'este cliente'}${x.addr?' ('+x.addr+')':''}.`;
@@ -217,15 +250,18 @@ function iniciar(){
     if(b.dataset.mover)elegir(b.dataset.mover);
     else if('todos'in b.dataset){todos=true;pintar()}
     else if(b.dataset.z){mapa.setView(b.dataset.z.split(',').map(Number),17);$('mapaCaja').scrollIntoView({behavior:'smooth',block:'start'})}
-    else if(b.dataset.modo){modo=b.dataset.modo;for(const o of document.querySelectorAll('[data-modo]'))o.setAttribute('aria-pressed',o===b);mapa.closePopup();pintar()}
+    else if(b.dataset.modo){verModo(b.dataset.modo);mapa.closePopup();pintar()}
+    else if(b.dataset.ver)ver(b.dataset.ver)
   });
+  $('mBuscar').addEventListener('input',hallados);
+  $('mBuscar').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const b=$('mHallados').querySelector('[data-ver]');if(b)ver(b.dataset.ver)}});
   $('mSi').onclick=()=>{const p=eligiendo&&eligiendo.pin&&eligiendo.pin.getLatLng();if(!p)return;const x=eligiendo.x;soltar();ctx.guardarPos(x.id,[+p.lat.toFixed(6),+p.lng.toFixed(6)]);$('mAviso').textContent=`Guardado: ${x.name||'cliente'} quedó ubicado en el mapa.`;pintar()};
   $('mNo').onclick=soltar;
 }
 const traer=(t,a)=>new Promise((ok,mal)=>{const e=document.createElement(t);Object.assign(e,a);e.onload=ok;e.onerror=()=>mal(new Error('no cargó '+(a.src||a.href)));document.head.appendChild(e)});
 let carga=null;
 window.Mapa={
-  leer,crearUbicador,zonas,
+  leer,crearUbicador,zonas,buscar,
   abrir(c){
     ctx=c;
     if(mapa){mapa.invalidateSize();pintar();return Promise.resolve()}
