@@ -179,7 +179,7 @@ function calcular(){
   if(o)for(const x of o.l){const r=Array.isArray(x.pos)?{pos:x.pos,mano:true}:ubicar(x.addr);if(r.error)sin++;else extra.push({x,...r})}
   return{listos,faltan,extra,sin,fuera:o?o.fuera:0};
 }
-const pie=p=>p.mano?'Ubicado a mano':p.exacta?'Casa encontrada':p.duda?'Aproximado: revisa si la dirección lleva «sur» o «este»':'Aproximado a la cuadra';
+const pie=p=>p.mano?'Ubicado a mano':p.exacta?'Ubicación exacta':p.duda?'Ubicación aproximada: revisa si la dirección lleva «sur» o «este»':'Ubicación aproximada';
 const movil=t=>/^3\d{9}$/.test(t||'');
 const marcar=x=>movil(x.phone)||!x.tel?'+57'+x.phone:String(x.tel).replace(/[^\d+]/g,'');
 const wasap=x=>movil(x.phone)?`<a class="wa" href="https://wa.me/57${x.phone}" target="_blank" rel="noopener">WhatsApp</a>`:'';
