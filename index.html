@@ -66,20 +66,6 @@ nav button[aria-pressed=true]{background:#fff;color:#1739c9;border-color:#fff}
 #mapa.eligiendo{cursor:crosshair}
 /* al ubicar a alguien, tocar encima de otro punto también cuenta como tocar el mapa */
 #mapa.eligiendo .leaflet-overlay-pane *,#mapa.eligiendo .zn{pointer-events:none!important}
-#mPunto{margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
-#mPunto p{margin:0 0 8px;font-weight:600;min-height:1.55em}
-@media(max-width:520px){#mPunto p{min-height:3.1em}}
-#mCuenta{margin-top:12px}
-#mPunto .rd{display:flex;gap:8px;margin:0}#mPunto .rd button{flex:1;max-width:120px;min-height:44px;padding:6px}
-#mPunto .rd button[aria-pressed=true]{background:var(--blue);color:#fff}
-#mSitios{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
-#mSitios button{display:flex;gap:12px;align-items:center;text-align:left;font-weight:400;border-color:var(--line);padding:10px 12px}
-#mSitios button[aria-pressed=true]{border-color:var(--sit)}
-#mSitios b{display:block;font-size:20px;line-height:1.2}#mSitios small{display:block;color:var(--mute);font-size:14px}
-#mSitios i,.st i{flex:none;width:34px;height:34px;border-radius:50%;background:var(--sit);color:#fff;font:800 17px/34px Archivo,system-ui,sans-serif;text-align:center;display:block}
-.st i{border:3px solid #fff;width:auto;height:40px;border-radius:20px;white-space:nowrap;box-shadow:0 1px 5px #0006}
-.sA{--sit:#0b3f8a}.sB{--sit:#a34700}
-#mGana{margin:10px 0;font-weight:700}#mGana:empty{margin:0 0 10px}
 #mOtros{accent-color:#0f6b5c}
 #mOtrosMsg{margin-top:4px}
 #mapa .leaflet-control-attribution{font-size:11px;line-height:1.4}
@@ -194,13 +180,9 @@ nav button[aria-pressed=true]{background:#fff;color:#1739c9;border-color:#fff}
 <section id="mapaCaja">
 <h2>Clientes en El Cerrito</h2>
 <div id="mBusca"><input id="mBuscar" type="search" autocomplete="off" placeholder="Nombre, celular o dirección" aria-label="Buscar cliente en el mapa"><ul id="mHallados" aria-live="polite"></ul></div>
-<div class="seg" role="group" aria-label="Qué ver"><button type="button" data-modo="puntos" aria-pressed="true">Puntos</button><button type="button" data-modo="zonas" aria-pressed="false">Zonas</button><button type="button" data-modo="punto" aria-pressed="false">Punto de venta</button></div>
-<div id="mPunto" hidden><p id="mPuntoT" aria-live="polite"></p>
-<div class="rd" role="group" aria-label="Distancia"><button type="button" data-radio="200" aria-pressed="false">200 m</button><button type="button" data-radio="300" aria-pressed="true">300 m</button><button type="button" data-radio="500" aria-pressed="false">500 m</button></div>
-</div>
+<div class="seg" role="group" aria-label="Qué ver"><button type="button" data-modo="puntos" aria-pressed="true">Puntos</button><button type="button" data-modo="zonas" aria-pressed="false">Zonas</button></div>
 <div id="mElige"><p id="mEligeT" aria-live="polite"></p><button type="button" class="main" id="mSi" disabled>Guardar sitio</button><button type="button" id="mNo">Cancelar</button></div>
 <div id="mapa" aria-label="Mapa de clientes"></div>
-<div id="mCuenta" hidden><div id="mSitios"></div><p id="mGana" aria-live="polite"></p><button type="button" id="mLimpia" hidden>Quitar los sitios</button></div>
 <div id="mLey"><span><i></i>Casa encontrada</span><span><i class="ap"></i>Aproximado a la cuadra</span><span id="mLeyO" hidden><i class="ot"></i>Otro contacto</span><span id="mLeyB" hidden><i class="bu"></i>Cliente buscado</span></div>
 <p class="tip" id="mRes" aria-live="polite">Cargando el mapa…</p>
 <p class="msg good" id="mAviso" aria-live="polite"></p>

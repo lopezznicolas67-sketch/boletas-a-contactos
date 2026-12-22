@@ -169,7 +169,6 @@ function buscar(items,texto){
 /* ---------- pestaña ---------- */
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let L,ctx,datos,mapa,ubicar,capa,modo='puntos',eligiendo=null,encuadrado=false,todos=false,buscado=null,puntoB=null,conOtros=false,firma='',pincel=null;
-let radioP=300,sitios=[null,null],activo=0;
 
 function calcular(){
   const listos=[],faltan=[],extra=[],o=conOtros&&ctx.otros();let sin=0;
@@ -211,12 +210,11 @@ function pintar(){
     }
   }
   if(puntoB)puntoB.bringToFront();
-  if(modo==='punto')pintarSitios(listos,extra);
-  $('mPunto').hidden=$('mCuenta').hidden=modo!=='punto';$('mLeyB').hidden=!puntoB;$('mLeyO').hidden=!extra.length;
+  $('mLeyB').hidden=!puntoB;$('mLeyO').hidden=!extra.length;
   const total=listos.length+faltan.length;
   $('mRes').textContent=total?`${listos.length} de ${total} clientes en el mapa.`:'Aún no hay clientes. Los que guardes en Boletas aparecen aquí.';
   $('mLey').style.display=modo!=='zonas'&&(listos.length||extra.length)?'':'none';
-  $('mapa').classList.toggle('eligiendo',!!eligiendo||modo==='punto');
+  $('mapa').classList.toggle('eligiendo',!!eligiendo);
   $('mOtrosCaja').hidden=!ctx.puedeOtros();$('mOtros').checked=conOtros;
   if(conOtros)$('mOtrosMsg').textContent=`${extra.length===1?'1 contacto más':extra.length+' contactos más'} en el mapa.`+(sin?` ${sin===1?'1 tiene':sin+' tienen'} una dirección que no se encontró.`:'')+(fuera?` ${fuera===1?'1 es':fuera+' son'} de otra ciudad.`:'')+' No cuentan en las zonas.';
   $('mZonas').innerHTML=zs.length?zs.map((z,i)=>`<li><button type="button" data-z="${z.centro}"><i>${i+1}</i><span><b>${esc(esquinaCerca(datos,z.centro))}</b><small>${z.n} clientes a menos de ${RADIO} metros</small></span></button></li>`).join(''):'<li class="empty">Cuando haya varios clientes cerca unos de otros, las zonas salen aquí.</li>';
@@ -227,21 +225,6 @@ function pintar(){
 }
 /* lo que se ve en el mapa; si no cambió, no se redibuja y así no se cierra el globo abierto */
 const huella=()=>JSON.stringify([ctx.items().map(x=>[x.id,x.name,x.phone,x.addr,x.pos]),conOtros&&ctx.otros()]);
-
-/* ---------- probar un punto de venta ---------- */
-const ICONO=(i,n)=>{const w=54+String(n).length*10;return L.divIcon({className:'st s'+'AB'[i],html:`<i>${'AB'[i]}: ${n}</i>`,iconSize:[w,40]})};
-function pintarSitios(listos,extra){
-  const n=sitios.map(s=>s&&{c:listos.filter(p=>metros(s,p.pos)<=radioP).length,o:extra.filter(p=>metros(s,p.pos)<=radioP).length});
-  sitios.forEach((s,i)=>{if(!s)return;
-    L.circle(s,{renderer:pincel,radius:radioP,color:['#0b3f8a','#a34700'][i],weight:3,fillOpacity:.1,interactive:false}).addTo(capa).bringToBack();
-    L.marker(s,{icon:ICONO(i,n[i].c),draggable:true,keyboard:false,zIndexOffset:500}).on('dragend',e=>{const p=e.target.getLatLng();activo=i;sitios[i]=[p.lat,p.lng];pintar()}).on('click',()=>{activo=i;pintar()}).addTo(capa)});
-  $('mPuntoT').textContent=!n[0]&&!n[1]?'Toca en el mapa el sitio donde pondrían el punto de venta.':n[0]&&n[1]?`Toca el mapa para mover el sitio ${'AB'[activo]}, o arrastra las letras.`:'Toca otro sitio del mapa para compararlo.';
-  $('mSitios').innerHTML=sitios.map((s,i)=>s||sitios.some(Boolean)?`<button type="button" class="s${'AB'[i]}" data-sitio="${i}" aria-pressed="${activo===i}"><i>${'AB'[i]}</i><span>${s?`<b>${n[i].c} ${n[i].c===1?'cliente':'clientes'}</b>${n[i].o?`<small>y ${n[i].o} ${n[i].o===1?'contacto más':'contactos más'}</small>`:''}<small>Cerca de ${esc(esquinaCerca(datos,s))}</small>`:'<small>Toca el mapa para poner este sitio</small>'}</span></button>`:'').join('');
-  const d=n[0]&&n[1]?n[0].c-n[1].c:null;
-  $('mGana').textContent=d===null?'':d===0?'Los dos sitios tienen la misma cantidad de clientes cerca.':`El sitio ${d>0?'A':'B'} tiene ${Math.abs(d)} ${Math.abs(d)===1?'cliente':'clientes'} más a menos de ${radioP} metros.`;
-  $('mLimpia').hidden=!sitios.some(Boolean);
-}
-function ponerSitio(ll){sitios[activo]=[ll.lat,ll.lng];const otro=1-activo;if(!sitios[otro])activo=otro;pintar()}
 
 function verModo(v){modo=v;for(const o of document.querySelectorAll('[data-modo]'))o.setAttribute('aria-pressed',o.dataset.modo===v)}
 const todosX=()=>ctx.items().concat(conOtros&&ctx.otros()?ctx.otros().l:[]);
@@ -273,29 +256,26 @@ function clavar(ll){
   else eligiendo.pin=L.marker(ll,{draggable:true,icon:L.divIcon({className:'pin',html:'<svg viewBox="0 0 24 32" width="36" height="48"><path d="M12 0a12 12 0 0 0-12 12c0 8.5 12 20 12 20s12-11.5 12-20A12 12 0 0 0 12 0z" fill="#e0263a" stroke="#fff"/><circle cx="12" cy="12" r="4.5" fill="#fff"/></svg>',iconSize:[36,48],iconAnchor:[18,48]})}).addTo(mapa);
   $('mSi').disabled=false;
 }
-function soltar(){if(eligiendo&&eligiendo.pin)eligiendo.pin.remove();eligiendo=null;$('mElige').style.display='none';$('mapa').classList.toggle('eligiendo',modo==='punto')}
+function soltar(){if(eligiendo&&eligiendo.pin)eligiendo.pin.remove();eligiendo=null;$('mElige').style.display='none';$('mapa').classList.remove('eligiendo')}
 
 function iniciar(){
   L=window.L;ubicar=crearUbicador(datos);
   mapa=L.map('mapa',{center:[3.6845,-76.3105],zoom:15,minZoom:13,maxZoom:19,maxBounds:[[3.655,-76.345],[3.72,-76.28]],zoomControl:false,tap:false});
   L.control.zoom({zoomInTitle:'Acercar',zoomOutTitle:'Alejar'}).addTo(mapa);mapa.attributionControl.setPrefix('');
   capaPueblo(L,datos).addTo(mapa);capa=L.layerGroup().addTo(mapa);pincel=L.canvas({padding:.3,tolerance:6});
-  mapa.on('click',e=>{if(eligiendo)clavar(e.latlng);else if(modo==='punto')ponerSitio(e.latlng)});
+  mapa.on('click',e=>clavar(e.latlng));
   $('panelMapa').addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.mover)elegir(b.dataset.mover);
     else if('todos'in b.dataset){todos=true;pintar()}
     else if(b.dataset.z){mapa.setView(b.dataset.z.split(',').map(Number),17);$('mapaCaja').scrollIntoView({behavior:'smooth',block:'start'})}
-    else if(b.dataset.modo){soltar();if(b.dataset.modo==='punto'&&buscado){buscado=null;$('mBuscar').value=''}verModo(b.dataset.modo);mapa.closePopup();pintar()}
-    else if(b.dataset.radio){radioP=+b.dataset.radio;for(const o of document.querySelectorAll('[data-radio]'))o.setAttribute('aria-pressed',o===b);pintar()}
-    else if(b.dataset.sitio){activo=+b.dataset.sitio;pintar()}
+    else if(b.dataset.modo){soltar();verModo(b.dataset.modo);mapa.closePopup();pintar()}
     else if(b.dataset.ver)ver(b.dataset.ver)
   });
   $('mBuscar').addEventListener('input',hallados);
   $('mBuscar').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const b=$('mHallados').querySelector('[data-ver]');if(b)ver(b.dataset.ver)}});
   $('mSi').onclick=()=>{const p=eligiendo&&eligiendo.pin&&eligiendo.pin.getLatLng();if(!p)return;const x=eligiendo.x;soltar();const ok=ctx.guardarPos(x.id,[+p.lat.toFixed(6),+p.lng.toFixed(6)]);$('mAviso').textContent=ok?`Guardado: ${x.name||'cliente'} quedó ubicado en el mapa.`:'';pintar()};
   $('mNo').onclick=soltar;
-  $('mLimpia').onclick=()=>{sitios=[null,null];activo=0;pintar()};
   $('mOtros').onchange=()=>{
     const c=$('mOtros');if(!c.checked){conOtros=false;$('mOtrosMsg').textContent='Apagado. Solo se ven los clientes de la página.';mapa.closePopup();pintar();return}
     c.checked=false;c.disabled=true;$('mOtrosMsg').textContent='Buscando en tus contactos…';
