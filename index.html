@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Boletas a contactos</title>
-<meta name="claude:search" content="Herramienta para pasar boletas de rifa escritas a mano a contactos de Google. Se dicta o se pega el texto de cada boleta, la página separa nombre, celular y dirección, y al final descarga un archivo CSV o vCard para importar. Lista editable con aviso de números repetidos, en colores azul y rojo.">
+<meta name="claude:search" content="Herramienta para pasar boletas de rifa escritas a mano a contactos de Google. Se dicta o se pega el texto de cada boleta, la página separa nombre, celular y dirección, y crea el contacto en Google. Lista editable con aviso de números repetidos y pestaña Mapa que muestra los clientes sobre las calles del pueblo y las zonas con más clientes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -57,6 +57,68 @@ a{color:inherit}
 .chk input{width:24px;height:24px;flex:none}
 li .gtag{font-size:13px;font-weight:700}
 li .gtag.ok{color:var(--ok)}
+nav{display:flex;gap:8px;margin-top:16px}
+nav button{flex:1;max-width:220px;background:transparent;border-color:#ffffff99;color:#fff}
+nav button[aria-pressed=true]{background:#fff;color:#1739c9;border-color:#fff}
+[hidden]{display:none!important}
+#mapaCaja{position:relative;scroll-margin-top:8px}
+#mapa{height:min(68vh,620px);min-height:340px;border-radius:12px;border:1px solid var(--line);background:#f3f3f0;font:inherit;z-index:0}
+#mapa.eligiendo{cursor:crosshair}
+/* al ubicar a alguien, tocar encima de otro punto también cuenta como tocar el mapa */
+#mapa.eligiendo .leaflet-overlay-pane *,#mapa.eligiendo .zn{pointer-events:none!important}
+#mPunto{margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+#mPunto p{margin:0 0 8px;font-weight:600;min-height:1.55em}
+@media(max-width:520px){#mPunto p{min-height:3.1em}}
+#mCuenta{margin-top:12px}
+#mPunto .rd{display:flex;gap:8px;margin:0}#mPunto .rd button{flex:1;max-width:120px;min-height:44px;padding:6px}
+#mPunto .rd button[aria-pressed=true]{background:var(--blue);color:#fff}
+#mSitios{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+#mSitios button{display:flex;gap:12px;align-items:center;text-align:left;font-weight:400;border-color:var(--line);padding:10px 12px}
+#mSitios button[aria-pressed=true]{border-color:var(--sit)}
+#mSitios b{display:block;font-size:20px;line-height:1.2}#mSitios small{display:block;color:var(--mute);font-size:14px}
+#mSitios i,.st i{flex:none;width:34px;height:34px;border-radius:50%;background:var(--sit);color:#fff;font:800 17px/34px Archivo,system-ui,sans-serif;text-align:center;display:block}
+.st i{border:3px solid #fff;width:auto;height:40px;border-radius:20px;white-space:nowrap;box-shadow:0 1px 5px #0006}
+.sA{--sit:#0b3f8a}.sB{--sit:#a34700}
+#mGana{margin:10px 0;font-weight:700}#mGana:empty{margin:0 0 10px}
+#mOtros{accent-color:#0f6b5c}
+#mOtrosMsg{margin-top:4px}
+#mapa .leaflet-control-attribution{font-size:11px;line-height:1.4}
+.seg{display:flex;gap:8px;margin:0 0 12px}.seg button{flex:1 1 auto;max-width:200px;padding:10px 8px;white-space:nowrap}
+#panelMapa{--blue:#0f6b5c;--card:#f5f6f4;--line:#d5dad6;--mute:#4b5652}
+#panelMapa section{background:var(--card)}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+#mBusca{position:relative;margin:0 0 12px}
+#mHallados{margin:6px 0 0;gap:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
+#mHallados:empty{display:none}
+#mHallados li{display:block;padding:0;border:0;border-radius:0}
+#mHallados li+li{border-top:1px solid var(--line)}
+#mHallados li.empty{padding:12px;margin:0}
+#mHallados button{width:100%;text-align:left;border:0;border-radius:0;font-weight:400;padding:10px 12px}
+#mHallados button:hover{background:var(--card)}
+#mElige{display:none;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px;padding:12px;border:2px solid var(--red);border-radius:10px;background:var(--bg);font-weight:600}
+#mElige p{margin:0;flex:1 1 240px}
+#mElige button:disabled{opacity:.45;cursor:default}
+#mLey{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 0;font-size:15px;color:var(--mute)}
+#mLey i{display:inline-block;width:15px;height:15px;border-radius:50%;background:#0f6b5c;border:3px solid #0f6b5c;vertical-align:-2px;margin-right:6px}
+#mLey i.ap{background:#fff}#mLey i.ot{background:#7443b8;border-color:#7443b8}#mLey i.bu{background:#e0263a;border-color:#e0263a}
+#panelMapa h2:not(:first-child){margin-top:0}
+#mZonas li{display:block;padding:0}
+#mZonas li.empty{border:0;background:none}
+#mZonas button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;font-weight:400;padding:12px}
+#mZonas i,.zn{flex:none;width:32px;height:32px;border-radius:50%;background:#0d1433;color:#fff;font:800 16px/32px Archivo,system-ui,sans-serif;text-align:center}
+#mZonas small{display:block;color:var(--mute);font-size:15px}
+#mFalta li .pq{color:var(--warn);font-weight:600}
+.leaflet-container a.leaflet-popup-close-button{width:36px;height:36px;font-size:22px;line-height:34px}
+.leaflet-popup-content{font:16px/1.4 Archivo,system-ui,sans-serif;margin:14px 16px}
+.gl.este b{color:#b3142a}.gl+.gl{border-top:1px solid #d5dad6;margin-top:10px;padding-top:10px}
+.gl b,.gl span,.gl small,.gl a{display:block}.gl a{font-size:17px;padding:4px 0}.gl small{color:#4a5275;font-size:14px}
+.gl button,.gl .wa{min-height:44px;padding:6px 12px;font-size:15px;margin:8px 0 0}
+.gl .fila{display:flex;flex-wrap:wrap;gap:0 8px}
+.gl .wa{display:flex;align-items:center;gap:7px;border-radius:10px;background:#157347;color:#fff;font-weight:700;text-decoration:none}
+.gl .ot{color:#5b2f9b;font-weight:700}
+.gl-n{margin:0 30px 8px 0!important;font-weight:800}
+.leaflet-tooltip.nm{background:none;border:0;box-shadow:none;color:#fff;font:800 13px/1 Archivo,system-ui,sans-serif;padding:0}
+.leaflet-tooltip.nm.ap{color:#0f6b5c}.leaflet-tooltip.nm.ap.ot{color:#7443b8}.leaflet-tooltip.nm::before{display:none}
 </style>
 </head>
 <body>
@@ -64,8 +126,9 @@ li .gtag.ok{color:var(--ok)}
 <h1>Boletas a contactos</h1>
 <p>Lee cada boleta, revisa los datos y guárdala. Se crea sola en Google Contactos.</p>
 <span id="count">0 boletas guardadas</span>
+<nav aria-label="Secciones"><button type="button" id="tBoletas" aria-pressed="true">Boletas</button><button type="button" id="tMapa" aria-pressed="false">Mapa</button></nav>
 </div></header>
-<main>
+<main id="panelBoletas">
 
 <section id="google">
 <h2>Google Contactos</h2>
@@ -126,6 +189,35 @@ li .gtag.ok{color:var(--ok)}
 <div class="row" style="margin:0"><button type="button" class="danger" id="wipeYes">Sí, borrar todo</button><button type="button" id="wipeNo">Cancelar</button></div></div>
 </section>
 </main>
+
+<main id="panelMapa" hidden>
+<section id="mapaCaja">
+<h2>Clientes en El Cerrito</h2>
+<div id="mBusca"><input id="mBuscar" type="search" autocomplete="off" placeholder="Nombre, celular o dirección" aria-label="Buscar cliente en el mapa"><ul id="mHallados" aria-live="polite"></ul></div>
+<div class="seg" role="group" aria-label="Qué ver"><button type="button" data-modo="puntos" aria-pressed="true">Puntos</button><button type="button" data-modo="zonas" aria-pressed="false">Zonas</button><button type="button" data-modo="punto" aria-pressed="false">Punto de venta</button></div>
+<div id="mPunto" hidden><p id="mPuntoT" aria-live="polite"></p>
+<div class="rd" role="group" aria-label="Distancia"><button type="button" data-radio="200" aria-pressed="false">200 m</button><button type="button" data-radio="300" aria-pressed="true">300 m</button><button type="button" data-radio="500" aria-pressed="false">500 m</button></div>
+</div>
+<div id="mElige"><p id="mEligeT" aria-live="polite"></p><button type="button" class="main" id="mSi" disabled>Guardar sitio</button><button type="button" id="mNo">Cancelar</button></div>
+<div id="mapa" aria-label="Mapa de clientes"></div>
+<div id="mCuenta" hidden><div id="mSitios"></div><p id="mGana" aria-live="polite"></p><button type="button" id="mLimpia" hidden>Quitar los sitios</button></div>
+<div id="mLey"><span><i></i>Casa encontrada</span><span><i class="ap"></i>Aproximado a la cuadra</span><span id="mLeyO" hidden><i class="ot"></i>Otro contacto</span><span id="mLeyB" hidden><i class="bu"></i>Cliente buscado</span></div>
+<p class="tip" id="mRes" aria-live="polite">Cargando el mapa…</p>
+<p class="msg good" id="mAviso" aria-live="polite"></p>
+<div id="mOtrosCaja" hidden><label class="chk"><input type="checkbox" id="mOtros"> Incluir otros contactos</label>
+<p class="tip" id="mOtrosMsg" aria-live="polite">Muestra también los contactos de Google con dirección que no son de la página. Son solo para ver y se cuentan aparte.</p></div>
+</section>
+<section>
+<h2>Zonas con más clientes</h2>
+<ul id="mZonas"></ul>
+</section>
+<section>
+<h2 id="mFaltaN">Por ubicar</h2>
+<p class="tip">Son direcciones incompletas o que no se encontraron. Toca «Ubicar» y luego el sitio en el mapa.</p>
+<ul id="mFalta"></ul>
+</section>
+</main>
+<script src="mapa.js" defer></script>
 
 <script>
 {
@@ -266,7 +358,7 @@ $('form').addEventListener('submit',e=>{
   const dup=items.find(x=>x.phone===phone&&x.id!==editId);
   if(dup&&!forceDup){forceDup=true;$('phoneMsg').textContent=`Ya está guardado para ${dup.name}. Toca «Guardar» otra vez si igual quieres guardarlo.`;$('phoneMsg').className='msg bad';return}
   const ed=editId&&items.find(i=>i.id===editId);
-  if(ed){Object.assign(ed,{name,phone,addr});if(ed.g)ed.dirty=true}
+  if(ed){if(ed.pos&&ed.addr!==addr){delete ed.pos;ed.posD=true}Object.assign(ed,{name,phone,addr});if(ed.g)ed.dirty=true}
   else items.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,phone,addr,at:new Date().toISOString()});
   store();render();$('saved').textContent=ed?`Cambios guardados: ${name}.`:`Guardada: ${name}. Lista para la siguiente boleta.`;reset();$('mic').focus();
   if(G.on&&$('gAuto').checked)gSync();
@@ -381,35 +473,42 @@ async function gPull(){
   const names=g.memberResourceNames||[];let added=0;
   for(let i=0;i<names.length;i+=200){
     const part=names.slice(i,i+200).map(n=>'resourceNames='+encodeURIComponent(n)).join('&');
-    const r=await api('people:batchGet?personFields=names,phoneNumbers,addresses&'+part);
+    const r=await api('people:batchGet?personFields=names,phoneNumbers,addresses,userDefined&'+part);
     for(const pr of r.responses||[]){
       const pe=pr.person;if(!pe)continue;
       const rn=pe.resourceName||pr.requestedResourceName;
-      if(items.some(x=>x.g===rn)||G.dels.includes(rn))continue;
+      const pos=leerPos(pe),ya=items.find(x=>x.g===rn);
+      if(ya&&!ya.dirty){if(pos)ya.pos=pos;else delete ya.pos}
+      if(ya||G.dels.includes(rn))continue;
       const phone=normPhone(pe.phoneNumbers?.[0]?.value||'');
       const local=phone&&items.find(x=>!x.g&&x.phone===phone);
-      if(local){local.g=rn;local.my=true;continue}
+      if(local){local.g=rn;local.my=true;if(local.pos)local.dirty=local.posD=true;else if(pos)local.pos=pos;continue}
       const ad=pe.addresses?.[0];
-      items.push({id:'g'+rn.replace(/\W/g,''),name:pe.names?.[0]?.displayName||'',phone,addr:ad?.streetAddress||ad?.formattedValue||'',g:rn,my:true,at:new Date().toISOString()});added++;
+      items.push({id:'g'+rn.replace(/\W/g,''),name:pe.names?.[0]?.displayName||'',phone,addr:ad?.streetAddress||ad?.formattedValue||'',g:rn,my:true,...(pos?{pos}:{}),at:new Date().toISOString()});added++;
     }
   }
   store();render();return added;
 }
+/* el sitio marcado a mano en el mapa se guarda en el mismo contacto, para verlo en todos los dispositivos */
+const POSKEY='Ubicación en el mapa';
+function leerPos(pe){const v=(pe.userDefined||[]).find(u=>u.key===POSKEY),p=v&&String(v.value).split(',').map(Number);return p&&p.length===2&&p.every(Number.isFinite)?p:null}
 function person(x,grp){
   const[f,l]=splitName(x.name),city=$('f-city').value.trim(),p={names:[{givenName:f,familyName:l}],phoneNumbers:[{value:fmtPhone(x.phone),type:'mobile'}]};
   if(x.addr)p.addresses=[{streetAddress:x.addr,city:city||undefined,country:'Colombia',type:'home'}];
+  if(x.pos)p.userDefined=[{key:POSKEY,value:x.pos.join(',')}];
   p.memberships=[{contactGroupMembership:{contactGroupResourceName:'contactGroups/myContacts'}}];
   if(grp)p.memberships.push({contactGroupMembership:{contactGroupResourceName:grp}});
   return p;
 }
 async function gUpdate(x){
-  const cur=await api(x.g+'?personFields=names,phoneNumbers,addresses');
+  const conPos=x.posD,cur=await api(x.g+'?personFields=names,phoneNumbers,addresses'+(conPos?',userDefined':''));
   const[f,l]=splitName(x.name),city=$('f-city').value.trim(),p={etag:cur.etag};
   p.names=[{...(cur.names?.[0]||{}),givenName:f,familyName:l,displayName:undefined,unstructuredName:undefined}];
   p.phoneNumbers=[{value:fmtPhone(x.phone),type:'mobile'},...(cur.phoneNumbers||[]).slice(1)];
   const rest=(cur.addresses||[]).slice(1);
   p.addresses=x.addr?[{streetAddress:x.addr,city:city||cur.addresses?.[0]?.city||undefined,country:'Colombia',type:'home'},...rest]:rest;
-  await api(x.g+':updateContact?updatePersonFields=names,phoneNumbers,addresses',{method:'PATCH',body:JSON.stringify(p)});
+  if(conPos)p.userDefined=[...(cur.userDefined||[]).filter(u=>u.key!==POSKEY),...(x.pos?[{key:POSKEY,value:x.pos.join(',')}]:[])];
+  await api(x.g+':updateContact?updatePersonFields=names,phoneNumbers,addresses'+(conPos?',userDefined':''),{method:'PATCH',body:JSON.stringify(p)});
 }
 function gSync(){
   if(!tokenOk()){gLogin(gSync);return}
@@ -428,7 +527,7 @@ function gSync(){
       if(nDel)gMsg(nDel===1?'Boleta borrada también de Google Contactos.':`${nDel} boletas borradas también de Google Contactos.`,true);
       stage='editar';
       for(const x of items.filter(x=>x.g&&x.dirty)){
-        cur=x.name;try{await gUpdate(x);x.dirty=false;store();logEv('editar','ok','',x.name);gMsg(`Cambios de ${x.name} actualizados en Google Contactos.`,true)}
+        cur=x.name;try{await gUpdate(x);x.dirty=false;delete x.posD;store();logEv('editar','ok','',x.name);gMsg(`Cambios de ${x.name} actualizados en Google Contactos.`,true)}
         catch(e){if(e.code===404){x.g=null;x.my=false;x.dirty=false;store();logEv('editar','aviso','ya no estaba en Google; se vuelve a crear',x.name)}else throw e}
       }
       const todo=items.filter(x=>!x.g),fix=items.filter(x=>x.g&&!x.my);if(!todo.length&&!fix.length)return;
@@ -441,7 +540,7 @@ function gSync(){
         cur=x.name;
         gMsg(`Enviando a Google… ${ok+1} de ${todo.length}`,true);
         const r=await api('people:createContact?personFields=names',{method:'POST',body:JSON.stringify(person(x,grp))});
-        x.g=r.resourceName;x.my=true;ok++;store();logEv('crear','ok','',x.name);
+        x.g=r.resourceName;x.my=true;delete x.posD;ok++;store();logEv('crear','ok','',x.name);
       }
       gMsg(ok===1?`${todo[0].name} quedó en Google Contactos.`:`${ok} contactos creados en Google Contactos.`,true);
     }catch(e){
@@ -451,9 +550,10 @@ function gSync(){
     }finally{G.busy=false;$('gSync').disabled=false;render();gUI();if(G.again&&tokenOk())gSync()}
   })();
 }
-$('gConnect').onclick=()=>gLogin(()=>{if($('gAuto').checked||(items.every(x=>x.g&&!x.dirty)&&!G.dels.length))gSync();else{G.busy=true;gPull().then(n=>{G.pulled=true;if(n)gMsg(`Se cargaron ${n} boletas que ya estaban en Google.`,true)}).catch(()=>{}).finally(()=>{G.busy=false;gUI()})}});
+const trasConectar=()=>{if($('gAuto').checked||(items.every(x=>x.g&&!x.dirty)&&!G.dels.length))gSync();else{G.busy=true;gPull().then(n=>{G.pulled=true;if(n)gMsg(`Se cargaron ${n} boletas que ya estaban en Google.`,true)}).catch(()=>{}).finally(()=>{G.busy=false;gUI()})}};
+$('gConnect').onclick=()=>gLogin(trasConectar);
 $('gSync').onclick=gSync;
-$('gOut').onclick=()=>{try{google.accounts.oauth2.revoke(G.token,()=>{})}catch(e){}G.token=null;try{localStorage.removeItem('boletas-gtok');localStorage.removeItem('boletas-gwas')}catch(e){}gMsg('Desconectado de Google.',true);gUI()};
+$('gOut').onclick=()=>{try{google.accounts.oauth2.revoke(G.token,()=>{})}catch(e){}G.token=null;otros=null;if(window.Mapa)window.Mapa.olvidarOtros();try{localStorage.removeItem('boletas-gtok');localStorage.removeItem('boletas-gwas')}catch(e){}gMsg('Desconectado de Google.',true);gUI()};
 if(CLIENT_ID&&!window.claude){
   G.on=true;$('google').classList.add('show');gUI();
   const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;
@@ -461,7 +561,57 @@ if(CLIENT_ID&&!window.claude){
   sc.onerror=()=>{gMsg('No se pudo cargar Google. Revisa el internet.');logEv('cargar Google','error','no cargó el script de Google')};
   document.head.appendChild(sc);
 }
-const _render=render;render=function(){_render();if(G.on)gUI()};
+const _render=render;render=function(){_render();if(G.on)gUI();if(window.Mapa)window.Mapa.refrescar()};
+
+/* ---------- pestaña Mapa ---------- */
+/* contactos de la agenda que no son boletas: solo para ver en el mapa, no se guardan ni entran a la lista */
+const sinTilde=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const OTRAS=/\b(bogota|medellin|cali|palmira|buga|tulua|ginebra|guacari|jamundi|yumbo|cartago|popayan|pereira|armenia|manizales|ibague|barranquilla|cartagena|bucaramanga|pasto|neiva|cucuta|buenaventura|zarzal|roldanillo|sevilla|pradera|florida valle|rozo|vijes|yotoco|restrepo|dagua|usa|ee ?uu|espana|madrid|miami|chile|ecuador)\b/;
+function delPueblo(ad){
+  const ciudad=sinTilde(ad.city).trim();if(ciudad)return ciudad.includes('cerrito');
+  if(ad.countryCode&&ad.countryCode!=='CO')return false;
+  if(ad.country&&!/colombia/.test(sinTilde(ad.country)))return false;
+  const t=sinTilde((ad.streetAddress||'')+' '+(ad.formattedValue||''));return t.includes('cerrito')||!OTRAS.test(t);
+}
+async function traerOtros(){
+  const grp=await groupFor($('f-label').value.trim(),false),l=[];let pag='',fuera=0;
+  do{
+    const r=await api('people/me/connections?pageSize=1000&personFields=names,phoneNumbers,addresses,memberships,userDefined'+(pag?'&pageToken='+encodeURIComponent(pag):''));
+    for(const pe of r.connections||[]){
+      const ads=(pe.addresses||[]).filter(a=>a.streetAddress||a.formattedValue);
+      if(!ads.length||(grp&&(pe.memberships||[]).some(q=>q.contactGroupMembership?.contactGroupResourceName===grp)))continue;
+      const ad=ads.find(delPueblo);if(!ad){fuera++;continue}
+      const tel=pe.phoneNumbers?.[0]?.value||'',pos=leerPos(pe);
+      l.push({id:'o-'+pe.resourceName,g:pe.resourceName,otro:true,name:pe.names?.[0]?.displayName||'',phone:normPhone(tel),tel,addr:ad.streetAddress||String(ad.formattedValue).replace(/\n/g,', '),...(pos?{pos}:{})});
+    }
+    pag=r.nextPageToken||'';
+  }while(pag);
+  return{l,fuera};
+}
+let otros=null;
+const mapCtx={items:()=>items,
+/* si alguno ya es boleta (mismo contacto o mismo celular) no se cuenta dos veces */
+otros(){if(!otros)return null;const g=new Set(items.map(x=>x.g).filter(Boolean)),t=new Set(items.map(x=>x.phone).filter(Boolean)),d=new Set(G.dels);return{fuera:otros.fuera,l:otros.l.filter(o=>!g.has(o.g)&&!d.has(o.g)&&!(o.phone&&t.has(o.phone)))}},
+puedeOtros:()=>G.on,
+cargarOtros(listo,falla){
+  const ir=()=>traerOtros().then(o=>{otros=o;listo()}).catch(e=>{
+    if(!e||e.code!==401)logEv('otros contactos','error',(e&&e.code?e.code+' ':'')+((e&&(e.m||e.message))||'sin internet o error desconocido'));
+    falla(e&&e.code===401?'La sesión de Google se venció. Marca la casilla otra vez para conectar.':'No se pudieron traer los otros contactos. Revisa el internet e intenta de nuevo.')});
+  if(tokenOk())ir();
+  else if(!G.client)falla('Google todavía está cargando. Intenta de nuevo en unos segundos.');
+  else{falla('Conecta tu cuenta en la ventana de Google para verlos.');gLogin(()=>{trasConectar();ir()})}
+},
+guardarPos(id,pos){
+  const x=items.find(i=>i.id===id);if(!x)return false;
+  x.pos=pos;x.posD=true;if(x.g)x.dirty=true;store();render();
+  if(G.on&&tokenOk()&&$('gAuto').checked)gSync();
+  return true;
+}};
+function verTab(m){
+  $('panelBoletas').hidden=m;$('panelMapa').hidden=!m;$('tBoletas').setAttribute('aria-pressed',!m);$('tMapa').setAttribute('aria-pressed',m);
+  if(m)(window.Mapa?window.Mapa.abrir(mapCtx):Promise.reject(new Error('no cargó mapa.js'))).catch(e=>{$('mRes').textContent='No se pudo cargar el mapa. Revisa el internet y vuelve a tocar «Mapa».';logEv('abrir mapa','error',e.message)});
+}
+$('tBoletas').onclick=()=>verTab(false);$('tMapa').onclick=()=>verTab(true);
 
 render();
 window._parse=parse;
